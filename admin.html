@@ -23,6 +23,9 @@
       .admin th, .admin td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
       .admin td.wrap { white-space: normal; min-width: 14rem; }
       .admin th { position: sticky; top: 0; background: var(--cream-deep); font-weight: 600; }
+      .admin__del { font: inherit; font-size: 0.8rem; color: #8a3b2b; background: none; border: 1px solid rgba(138, 59, 43, 0.4); padding: 0.15rem 0.5rem; cursor: pointer; }
+      .admin__del:hover { background: rgba(138, 59, 43, 0.08); }
+      .admin__del:disabled { opacity: 0.5; cursor: default; }
       .admin [hidden] { display: none !important; }
     </style>
   </head>
@@ -58,7 +61,7 @@
         getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
       } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
       import {
-        getFirestore, collection, getDocs, doc, setDoc,
+        getFirestore, collection, getDocs, doc, setDoc, deleteDoc,
       } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
       // Même ordre de colonnes que l’ancien Google Sheet (+ id à la fin).
@@ -144,10 +147,20 @@
                     Object.assign(document.createElement("span"), { textContent: label }));
           return el;
         }));
-        $("thead").replaceChildren(...COLUMNS.map(([, label]) =>
-          Object.assign(document.createElement("th"), { textContent: label })));
+        $("thead").replaceChildren(
+          document.createElement("th"),
+          ...COLUMNS.map(([, label]) =>
+            Object.assign(document.createElement("th"), { textContent: label })));
         $("tbody").replaceChildren(...rows.map((r) => {
           const tr = document.createElement("tr");
+          const del = Object.assign(document.createElement("button"), {
+            type: "button", className: "admin__del", textContent: "Supprimer",
+            title: "Supprimer cette réponse",
+          });
+          del.onclick = () => removeRow(r, del);
+          const tdDel = document.createElement("td");
+          tdDel.append(del);
+          tr.append(tdDel);
           COLUMNS.forEach(([key]) => {
             const td = document.createElement("td");
             td.textContent = key === "timestamp" && r.timestamp
@@ -158,6 +171,19 @@
           return tr;
         }));
         $("stats").hidden = $("table-wrap").hidden = false;
+      }
+
+      async function removeRow(r, btn) {
+        if (!confirm("Supprimer définitivement la réponse de « " + (r.nom || "?") + " » ?")) return;
+        btn.disabled = true;
+        try {
+          await deleteDoc(doc(db, "rsvp", r.id));
+          msg("Réponse de « " + (r.nom || "?") + " » supprimée.");
+          await load();
+        } catch (e) {
+          btn.disabled = false;
+          msg("Suppression impossible : " + e.message, true);
+        }
       }
 
       function downloadCsv() {
