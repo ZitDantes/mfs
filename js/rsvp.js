@@ -8,6 +8,18 @@
   var GAS_URL =
     "https://script.google.com/macros/s/AKfycbwQsXY00hXPkXq9zfO98a3Le11RCEEwHK4SCFkgQ0Fi_zvbJ3RQ_Dy43trkf2_MCTEO/exec";
 
+  /**
+   * Adresse e-mail de secours (facultatif). Si elle est remplie et que
+   * l’envoi vers le Sheet échoue, l’invité peut nous envoyer sa réponse
+   * par e-mail en un clic. Laisser vide pour masquer ce bouton.
+   */
+  var CONTACT_EMAIL = "";
+
+  /** Réponses pas encore transmises, renvoyées à chaque visite. */
+  var OUTBOX_KEY = "mfs-rsvp-outbox";
+  var REQUEST_TIMEOUT_MS = 15000;
+  var RETRY_DELAYS_MS = [0, 2000, 5000];
+
   var PARTICIPATION_LABELS = {
     oui: "Oui",
     non: "Non",
@@ -94,6 +106,7 @@
     var plusUnNom = String(data.get("plus_un_nom") || "").trim();
 
     return {
+      id: makeId(),
       parcours: invite ? invite.id : "",
       evenement: evenement,
       nom: String(data.get("nom") || "").trim(),
@@ -456,52 +469,215 @@
     setStatus(form, "Envoi en cours…", null);
 
     try {
-      await submitToGas(payload);
+      await submitWithRetry(payload, function (attempt) {
+        if (attempt > 1) setStatus(form, "Envoi en cours… (nouvel essai)", null);
+      });
+      removeFromOutbox(payload.id);
       form._rsvpPayload = null;
       showSuccess(form, payload);
     } catch (err) {
-      setStatus(
-        form,
-        (err && err.message) || "Une erreur est survenue. Réessayez plus tard.",
-        "is-err"
-      );
-      // Keep recap visible so the guest can retry or edit
+      // Détail technique pour nous (console), jamais affiché à l’invité.
+      if (window.console && console.warn) {
+        console.warn("[RSVP] envoi impossible, mise en attente :", err);
+      }
+      addToOutbox(payload);
+      form._rsvpPayload = null;
+      showPending(form, payload);
     } finally {
       if (confirmBtn) confirmBtn.disabled = false;
       if (editBtn) editBtn.disabled = false;
     }
   }
 
-  async function submitToGas(payload) {
-    if (!GAS_URL) {
-      throw new Error(
-        "Le formulaire n’est pas encore connecté (GAS_URL manquant). Réessayez bientôt."
-      );
-    }
-
-    var res = await fetch(GAS_URL, {
-      method: "POST",
-      mode: "cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload),
-    });
-
-    var bodyText = await res.text();
-    var json = null;
+  function makeId() {
     try {
-      json = JSON.parse(bodyText);
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     } catch (e) {
-      json = null;
+      // ignore
     }
+    return (
+      Date.now().toString(36) +
+      "-" +
+      Math.random().toString(36).slice(2, 10) +
+      Math.random().toString(36).slice(2, 10)
+    );
+  }
 
-    if (!res.ok || !json || json.ok !== true) {
-      throw new Error(
-        (json && json.error) ||
-          "Envoi impossible pour le moment. Vérifie le déploiement Apps Script."
-      );
+  function sleep(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  /**
+   * Plusieurs essais espacés : une coupure réseau ou un hoquet de Google
+   * ne fait plus échouer l’envoi. Le Sheet ignore les doublons grâce à
+   * payload.id (voir gas/Code.gs).
+   */
+  async function submitWithRetry(payload, onAttempt) {
+    var lastErr = null;
+    for (var i = 0; i < RETRY_DELAYS_MS.length; i++) {
+      if (RETRY_DELAYS_MS[i]) await sleep(RETRY_DELAYS_MS[i]);
+      if (onAttempt) onAttempt(i + 1);
+      try {
+        return await submitToGas(payload);
+      } catch (err) {
+        lastErr = err;
+      }
     }
+    throw lastErr || new Error("Envoi impossible");
+  }
 
-    return json;
+  async function submitToGas(payload) {
+    if (!GAS_URL) throw new Error("GAS_URL manquant");
+
+    var controller = window.AbortController ? new AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, REQUEST_TIMEOUT_MS)
+      : null;
+
+    try {
+      var res = await fetch(GAS_URL, {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined,
+      });
+
+      var bodyText = await res.text();
+      var json = null;
+      try {
+        json = JSON.parse(bodyText);
+      } catch (e) {
+        json = null;
+      }
+
+      if (!res.ok || !json || json.ok !== true) {
+        throw new Error(
+          (json && json.error) || "Réponse inattendue (HTTP " + res.status + ")"
+        );
+      }
+
+      return json;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /* ---------- File d’attente locale (réponses non transmises) ---------- */
+
+  function readOutbox() {
+    try {
+      var raw = localStorage.getItem(OUTBOX_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeOutbox(list) {
+    try {
+      if (list.length) localStorage.setItem(OUTBOX_KEY, JSON.stringify(list));
+      else localStorage.removeItem(OUTBOX_KEY);
+    } catch (e) {
+      // Stockage indisponible : rien à faire de plus.
+    }
+  }
+
+  function addToOutbox(payload) {
+    var list = readOutbox().filter(function (item) {
+      return item && item.id !== payload.id;
+    });
+    list.push(payload);
+    writeOutbox(list);
+  }
+
+  function removeFromOutbox(id) {
+    var list = readOutbox();
+    var next = list.filter(function (item) {
+      return item && item.id !== id;
+    });
+    if (next.length !== list.length) writeOutbox(next);
+  }
+
+  var flushing = false;
+
+  /** Renvoie en silence les réponses restées en attente sur cet appareil. */
+  async function flushOutbox() {
+    if (flushing) return;
+    var list = readOutbox();
+    if (!list.length) return;
+    flushing = true;
+    try {
+      for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        if (!item || !item.id) continue;
+        try {
+          await submitToGas(item);
+          removeFromOutbox(item.id);
+        } catch (err) {
+          // Toujours indisponible : on réessaiera à la prochaine visite.
+          return;
+        }
+      }
+    } finally {
+      flushing = false;
+    }
+  }
+
+  function mailtoHref(payload) {
+    var lines = buildRecapRows(payload).map(function (row) {
+      return row.label + " : " + row.value;
+    });
+    var subject = "RSVP mariage — " + (payload.nom || "");
+    return (
+      "mailto:" +
+      CONTACT_EMAIL +
+      "?subject=" +
+      encodeURIComponent(subject) +
+      "&body=" +
+      encodeURIComponent(lines.join("\n"))
+    );
+  }
+
+  /**
+   * L’envoi a échoué malgré les nouveaux essais : la réponse est gardée
+   * sur l’appareil et renvoyée automatiquement plus tard. Pas de message
+   * technique pour l’invité.
+   */
+  function showPending(form, payload) {
+    showSuccess(form, payload);
+    var success = form.querySelector(".form__success");
+    if (!success) return;
+
+    success.classList.add("is-pending");
+    success.querySelector(".form__success-stamp strong").textContent = "En route";
+    success.querySelector(".form__success-eyebrow").textContent =
+      "Réponse enregistrée";
+    var firstName = (payload.nom || "").trim().split(/\s+/)[0];
+    success.querySelector("h3").textContent = firstName
+      ? "Merci " + firstName
+      : "Merci";
+    success.querySelector(".form__success-text").textContent =
+      "Votre réponse est bien gardée sur cet appareil. Notre carnet de " +
+      "réponses est momentanément injoignable : elle lui sera transmise " +
+      "automatiquement lors de votre prochaine visite sur le site.";
+
+    var actions = success.querySelector(".form__success-actions");
+    var existing = success.querySelector("[data-success-mail]");
+    if (existing) existing.remove();
+    if (CONTACT_EMAIL && actions) {
+      var mail = document.createElement("a");
+      mail.className = "btn btn--outline";
+      mail.setAttribute("data-success-mail", "");
+      mail.href = mailtoHref(payload);
+      mail.textContent = "Nous l’envoyer aussi par e-mail";
+      actions.appendChild(mail);
+    }
   }
 
   function bindForm(form) {
@@ -542,6 +718,8 @@
 
   function init() {
     document.querySelectorAll("form.rsvp-form").forEach(bindForm);
+    flushOutbox();
+    window.addEventListener("online", flushOutbox);
   }
 
   if (document.readyState === "loading") {

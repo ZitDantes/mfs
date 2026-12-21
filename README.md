@@ -35,7 +35,9 @@ Le parcours est mémorisé en `localStorage` et l’URL garde `?i=…` (favoris,
 1. Ouvre ton Google Sheet RSVP (feuille nommée `RSVP`)
 2. En-têtes ligne 1 :
 
-   `timestamp | parcours | evenement | nom | plus_un | plus_un_nom | email | telephone | participation | enfants | brunch | nb_enfants | allergies | message`
+   `timestamp | parcours | evenement | nom | plus_un | plus_un_nom | email | telephone | participation | enfants | brunch | nb_enfants | allergies | message | id`
+
+   (`id` en colonne O : identifiant envoyé par le site pour ignorer les doublons.)
 
    (`plus_un` = oui|non ; `plus_un_nom` = nom de l’accompagnant. Les libellés FR du Sheet peuvent différer, l’**ordre** des colonnes doit rester celui-ci.)
 
@@ -48,7 +50,26 @@ Le parcours est mémorisé en `localStorage` et l’URL garde `?i=…` (favoris,
 7. Après chaque modif du script : **Gérer les déploiements** → crayon → **Nouvelle version** → Déployer  
    (sinon le site continue d’appeler l’ancienne version)
 8. Copier l’URL `…/exec` dans [`js/rsvp.js`](js/rsvp.js) → constante `GAS_URL`
-9. Commit + push
+9. Exécute **`installHealthCheck`** une fois → contrôle quotidien (voir plus bas)
+10. Commit + push
+
+### Quand l’autorisation Google saute
+
+Le site encaisse les coupures :
+
+- chaque envoi est tenté 3 fois (délai max 15 s par essai) ;
+- si le Sheet reste injoignable, la réponse est **gardée sur l’appareil de l’invité**
+  (`localStorage`, clé `mfs-rsvp-outbox`) et renvoyée automatiquement à sa prochaine
+  visite sur n’importe quelle page ; l’invité voit un écran de remerciement, jamais
+  de message technique ;
+- facultatif : remplir `CONTACT_EMAIL` dans `js/rsvp.js` pour lui proposer aussi
+  un bouton « Nous l’envoyer aussi par e-mail » ;
+- le Sheet ignore les doublons grâce à la colonne `id`.
+
+Pour être prévenu : `installHealthCheck` crée un contrôle chaque matin. Si
+l’autorisation est retirée, Google envoie un e-mail d’échec
+(« Summary of failures »). Il suffit alors d’ouvrir Apps Script depuis le Sheet
+et d’exécuter **`testSheet`** pour réautoriser (pas besoin de redéployer).
 
 Extracts : filtrer le Sheet puis Fichier → Télécharger → CSV.
 
