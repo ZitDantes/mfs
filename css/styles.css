@@ -322,6 +322,11 @@ a:hover {
 }
 
 /* Sections */
+.section[id] {
+  /* Ancres (#rsvp…) : ne pas passer sous l’en-tête collant. */
+  scroll-margin-top: 5rem;
+}
+
 .section {
   max-width: var(--max);
   margin: 0 auto;
