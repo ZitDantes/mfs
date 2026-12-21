@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Réponses RSVP — Sandy &amp; Flav</title>
+    <link rel="stylesheet" href="css/styles.css?v=12" />
+    <style>
+      body { background: var(--cream); }
+      .admin { max-width: 80rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+      .admin h1 { font-family: var(--font-display); font-weight: 500; margin: 0 0 0.25rem; }
+      .admin__bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 1.25rem 0; }
+      .admin__who { color: var(--ink-soft); margin-right: auto; }
+      .admin__msg { min-height: 1.4em; color: var(--ink-soft); }
+      .admin__msg.is-err { color: #8a3b2b; }
+      .admin__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
+      .admin__stat { background: var(--paper); border: 1px solid var(--line); padding: 0.8rem 1rem; }
+      .admin__stat strong { display: block; font-size: 1.6rem; font-family: var(--font-display); }
+      .admin__stat span { color: var(--ink-soft); font-size: 0.9rem; }
+      .admin__table-wrap { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); }
+      .admin table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+      .admin th, .admin td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+      .admin td.wrap { white-space: normal; min-width: 14rem; }
+      .admin th { position: sticky; top: 0; background: var(--cream-deep); font-weight: 600; }
+      .admin [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main class="admin">
+      <h1>Réponses RSVP</h1>
+      <p class="admin__msg" id="msg">Chargement…</p>
+
+      <div class="admin__bar">
+        <span class="admin__who" id="who"></span>
+        <button class="btn" id="login" type="button" hidden>Se connecter avec Google</button>
+        <button class="btn" id="csv" type="button" hidden>Télécharger (CSV)</button>
+        <label class="btn btn--outline" id="import-label" hidden>
+          Importer un CSV
+          <input id="import" type="file" accept=".csv,text/csv" hidden />
+        </label>
+        <button class="btn btn--outline" id="logout" type="button" hidden>Se déconnecter</button>
+      </div>
+
+      <section id="stats" class="admin__stats" hidden></section>
+      <div class="admin__table-wrap" id="table-wrap" hidden>
+        <table>
+          <thead><tr id="thead"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <script src="js/firebase-config.js?v=1"></script>
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+      import {
+        getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
+      } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+      import {
+        getFirestore, collection, getDocs, doc, setDoc,
+      } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+      // Même ordre de colonnes que l’ancien Google Sheet (+ id à la fin).
+      const COLUMNS = [
+        ["timestamp", "Date"], ["parcours", "Parcours"], ["evenement", "Événement"],
+        ["nom", "Nom"], ["plus_un", "+1"], ["plus_un_nom", "Nom du +1"],
+        ["email", "E-mail"], ["telephone", "Téléphone"], ["participation", "Participation"],
+        ["enfants", "Enfants"], ["brunch", "Brunch"], ["nb_enfants", "Nb enfants"],
+        ["allergies", "Allergies"], ["message", "Message"], ["id", "id"],
+      ];
+      const WRAP = new Set(["allergies", "message"]);
+
+      const $ = (id) => document.getElementById(id);
+      const msg = (text, err) => {
+        $("msg").textContent = text || "";
+        $("msg").classList.toggle("is-err", !!err);
+      };
+
+      const cfg = window.MFS_FIREBASE || {};
+      if (!cfg.apiKey || !cfg.projectId) {
+        msg("Firebase n’est pas encore configuré : remplir js/firebase-config.js.", true);
+        throw new Error("config manquante");
+      }
+
+      const app = initializeApp(cfg);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      let rows = [];
+
+      $("login").onclick = () =>
+        signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => msg("Connexion impossible : " + e.message, true));
+      $("logout").onclick = () => signOut(auth);
+      $("csv").onclick = downloadCsv;
+      $("import").onchange = (e) => importCsv(e.target.files[0]).finally(() => (e.target.value = ""));
+
+      onAuthStateChanged(auth, async (user) => {
+        $("login").hidden = !!user;
+        ["logout", "csv", "import-label"].forEach((id) => ($(id).hidden = !user));
+        $("who").textContent = user ? "Connecté : " + user.email : "";
+        $("stats").hidden = $("table-wrap").hidden = true;
+        if (!user) return msg("Connectez-vous avec un compte autorisé pour voir les réponses.");
+        await load();
+      });
+
+      async function load() {
+        msg("Chargement des réponses…");
+        try {
+          const snap = await getDocs(collection(db, "rsvp"));
+          rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          rows.sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+          render();
+          msg(rows.length + " réponse(s).");
+        } catch (e) {
+          msg(
+            e.code === "permission-denied"
+              ? "Ce compte n’est pas autorisé. Ajoutez son adresse dans les règles Firestore (liste ADMINS)."
+              : "Erreur de chargement : " + e.message,
+            true
+          );
+        }
+      }
+
+      const n = (v) => Number(v) || 0;
+      const coming = (p) => ["oui", "civil", "religieux", "les-deux"].includes(p);
+      const civil = (r) => ["oui", "civil", "les-deux"].includes(r.participation) && r.evenement !== "religieux";
+      const relig = (r) => ["oui", "religieux", "les-deux"].includes(r.participation) && r.evenement !== "civil";
+      const people = (r) => 1 + (r.plus_un === "oui" ? 1 : 0) + (r.enfants === "oui" ? n(r.nb_enfants) : 0);
+      const sum = (list) => list.reduce((t, r) => t + people(r), 0);
+
+      function render() {
+        const stats = [
+          [rows.length, "réponses"],
+          [rows.filter((r) => !coming(r.participation)).length, "ne viennent pas"],
+          [sum(rows.filter(civil)), "personnes au civil"],
+          [sum(rows.filter(relig)), "personnes à la célébration"],
+          [sum(rows.filter((r) => coming(r.participation) && r.brunch === "oui")), "personnes au brunch"],
+          [rows.reduce((t, r) => t + (coming(r.participation) && r.enfants === "oui" ? n(r.nb_enfants) : 0), 0), "enfants"],
+        ];
+        $("stats").replaceChildren(...stats.map(([v, label]) => {
+          const el = document.createElement("div");
+          el.className = "admin__stat";
+          el.append(Object.assign(document.createElement("strong"), { textContent: v }),
+                    Object.assign(document.createElement("span"), { textContent: label }));
+          return el;
+        }));
+        $("thead").replaceChildren(...COLUMNS.map(([, label]) =>
+          Object.assign(document.createElement("th"), { textContent: label })));
+        $("tbody").replaceChildren(...rows.map((r) => {
+          const tr = document.createElement("tr");
+          COLUMNS.forEach(([key]) => {
+            const td = document.createElement("td");
+            td.textContent = key === "timestamp" && r.timestamp
+              ? new Date(r.timestamp).toLocaleString("fr-FR") : r[key] || "";
+            if (WRAP.has(key)) td.className = "wrap";
+            tr.append(td);
+          });
+          return tr;
+        }));
+        $("stats").hidden = $("table-wrap").hidden = false;
+      }
+
+      function downloadCsv() {
+        const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+        const lines = [COLUMNS.map(([k]) => k).join(";")]
+          .concat(rows.map((r) => COLUMNS.map(([k]) => esc(r[k])).join(";")));
+        const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "rsvp-" + new Date().toISOString().slice(0, 10) + ".csv";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      function parseCsv(text) {
+        text = text.replace(/^\ufeff/, "");
+        const firstLine = text.split(/\r?\n/, 1)[0];
+        const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
+        const out = [];
+        let row = [], cell = "", q = false;
+        for (let i = 0; i < text.length; i++) {
+          const c = text[i];
+          if (q) {
+            if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+            else if (c === '"') q = false;
+            else cell += c;
+          } else if (c === '"') q = true;
+          else if (c === sep) { row.push(cell); cell = ""; }
+          else if (c === "\n" || c === "\r") {
+            if (c === "\r" && text[i + 1] === "\n") i++;
+            row.push(cell); out.push(row); row = []; cell = "";
+          } else cell += c;
+        }
+        if (cell || row.length) { row.push(cell); out.push(row); }
+        return out.filter((r) => r.some((c) => c.trim()));
+      }
+
+      // Import : colonnes dans l’ordre de l’ancien Sheet (en-têtes libres),
+      // une 15e colonne « id » est réutilisée si présente.
+      async function importCsv(file) {
+        if (!file) return;
+        const data = parseCsv(await file.text());
+        const body = data.slice(1);
+        const keys = COLUMNS.map(([k]) => k);
+        let done = 0;
+        msg("Import en cours…");
+        try {
+          for (const cells of body) {
+            const r = {};
+            keys.forEach((k, i) => (r[k] = String(cells[i] ?? "").trim()));
+            if (!r.nom) continue;
+            r.id = r.id || ("import-" + (r.timestamp + "-" + r.nom).replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase()).slice(0, 120);
+            await setDoc(doc(db, "rsvp", r.id), r);
+            done++;
+          }
+          msg(done + " réponse(s) importée(s).");
+          await load();
+        } catch (e) {
+          msg("Import interrompu après " + done + " ligne(s) : " + e.message, true);
+        }
+      }
+    </script>
+  </body>
+</html>

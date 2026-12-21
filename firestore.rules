@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// Règles Firestore du site — à coller dans Firebase → Firestore → Règles.
+// Les invités peuvent seulement AJOUTER leur réponse. Seuls les e-mails
+// de la liste ADMINS peuvent lire, corriger ou supprimer les réponses.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ⬇️ Remplacer par vos adresses Gmail (en minuscules).
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          "remplacer-par-votre-adresse@gmail.com"
+        ];
+    }
+
+    function txt(d, k, max) {
+      return !(k in d) || (d[k] is string && d[k].size() <= max);
+    }
+
+    function validRsvp(d, id) {
+      return d.keys().hasOnly([
+          "id", "timestamp", "parcours", "evenement", "nom", "plus_un",
+          "plus_un_nom", "email", "telephone", "participation", "enfants",
+          "brunch", "nb_enfants", "allergies", "message"
+        ])
+        && d.keys().hasAll(["id", "nom", "participation"])
+        && d.id == id
+        && d.nom is string && d.nom.size() > 0 && d.nom.size() <= 200
+        && d.participation is string && d.participation.size() > 0
+        && txt(d, "timestamp", 40) && txt(d, "parcours", 40)
+        && txt(d, "evenement", 40) && txt(d, "participation", 40)
+        && txt(d, "plus_un", 10) && txt(d, "plus_un_nom", 200)
+        && txt(d, "email", 200) && txt(d, "telephone", 60)
+        && txt(d, "enfants", 10) && txt(d, "brunch", 10)
+        && txt(d, "nb_enfants", 10) && txt(d, "allergies", 1000)
+        && txt(d, "message", 3000);
+    }
+
+    match /rsvp/{id} {
+      // Nouvelle réponse d'un invité.
+      allow create: if validRsvp(request.resource.data, id);
+      // Renvoi à l'identique (nouvel essai automatique) ou correction admin.
+      allow update: if isAdmin() || request.resource.data == resource.data;
+      allow read, delete: if isAdmin();
+    }
+  }
+}

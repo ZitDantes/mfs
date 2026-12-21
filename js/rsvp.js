@@ -1,16 +1,31 @@
 (function () {
   "use strict";
 
-  /**
-   * Coller ici l’URL de déploiement Apps Script (Web App).
-   * Exemple : https://script.google.com/macros/s/XXXX/exec
-   */
-  var GAS_URL =
-    "https://script.google.com/macros/s/AKfycbwQsXY00hXPkXq9zfO98a3Le11RCEEwHK4SCFkgQ0Fi_zvbJ3RQ_Dy43trkf2_MCTEO/exec";
+  /** Collection Firestore où sont rangées les réponses. */
+  var COLLECTION = "rsvp";
+
+  /** Champs envoyés (tous en texte), dans l’ordre de l’ancien Sheet. */
+  var FIELDS = [
+    "id",
+    "timestamp",
+    "parcours",
+    "evenement",
+    "nom",
+    "plus_un",
+    "plus_un_nom",
+    "email",
+    "telephone",
+    "participation",
+    "enfants",
+    "brunch",
+    "nb_enfants",
+    "allergies",
+    "message",
+  ];
 
   /**
    * Adresse e-mail de secours (facultatif). Si elle est remplie et que
-   * l’envoi vers le Sheet échoue, l’invité peut nous envoyer sa réponse
+   * l’envoi vers la base échoue, l’invité peut nous envoyer sa réponse
    * par e-mail en un clic. Laisser vide pour masquer ce bouton.
    */
   var CONTACT_EMAIL = "";
@@ -107,6 +122,7 @@
 
     return {
       id: makeId(),
+      timestamp: new Date().toISOString(),
       parcours: invite ? invite.id : "",
       evenement: evenement,
       nom: String(data.get("nom") || "").trim(),
@@ -511,8 +527,8 @@
 
   /**
    * Plusieurs essais espacés : une coupure réseau ou un hoquet de Google
-   * ne fait plus échouer l’envoi. Le Sheet ignore les doublons grâce à
-   * payload.id (voir gas/Code.gs).
+   * ne fait plus échouer l’envoi. La base ignore les doublons grâce à
+   * payload.id (identifiant du document Firestore).
    */
   async function submitWithRetry(payload, onAttempt) {
     var lastErr = null;
@@ -520,7 +536,7 @@
       if (RETRY_DELAYS_MS[i]) await sleep(RETRY_DELAYS_MS[i]);
       if (onAttempt) onAttempt(i + 1);
       try {
-        return await submitToGas(payload);
+        return await submitToFirestore(payload);
       } catch (err) {
         lastErr = err;
       }
@@ -528,8 +544,35 @@
     throw lastErr || new Error("Envoi impossible");
   }
 
-  async function submitToGas(payload) {
-    if (!GAS_URL) throw new Error("GAS_URL manquant");
+  function firebaseConfig() {
+    var cfg = window.MFS_FIREBASE || {};
+    if (!cfg.apiKey || !cfg.projectId) {
+      throw new Error("Configuration Firebase manquante (js/firebase-config.js)");
+    }
+    return cfg;
+  }
+
+  /**
+   * Écrit la réponse dans Firestore (API REST, sans bibliothèque).
+   * L’identifiant du document est payload.id : renvoyer la même réponse
+   * ne crée jamais de doublon.
+   */
+  async function submitToFirestore(payload) {
+    var cfg = firebaseConfig();
+    var url =
+      "https://firestore.googleapis.com/v1/projects/" +
+      encodeURIComponent(cfg.projectId) +
+      "/databases/(default)/documents/" +
+      COLLECTION +
+      "/" +
+      encodeURIComponent(payload.id) +
+      "?key=" +
+      encodeURIComponent(cfg.apiKey);
+
+    var fields = {};
+    FIELDS.forEach(function (key) {
+      fields[key] = { stringValue: String(payload[key] == null ? "" : payload[key]) };
+    });
 
     var controller = window.AbortController ? new AbortController() : null;
     var timer = controller
@@ -539,29 +582,22 @@
       : null;
 
     try {
-      var res = await fetch(GAS_URL, {
-        method: "POST",
-        mode: "cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
+      var res = await fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: fields }),
         signal: controller ? controller.signal : undefined,
       });
-
-      var bodyText = await res.text();
-      var json = null;
-      try {
-        json = JSON.parse(bodyText);
-      } catch (e) {
-        json = null;
+      if (!res.ok) {
+        var detail = "";
+        try {
+          detail = (await res.json()).error.message;
+        } catch (e) {
+          detail = "";
+        }
+        throw new Error("Firestore HTTP " + res.status + (detail ? " — " + detail : ""));
       }
-
-      if (!res.ok || !json || json.ok !== true) {
-        throw new Error(
-          (json && json.error) || "Réponse inattendue (HTTP " + res.status + ")"
-        );
-      }
-
-      return json;
+      return true;
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -617,7 +653,7 @@
         var item = list[i];
         if (!item || !item.id) continue;
         try {
-          await submitToGas(item);
+          await submitToFirestore(item);
           removeFromOutbox(item.id);
         } catch (err) {
           // Toujours indisponible : on réessaiera à la prochaine visite.
