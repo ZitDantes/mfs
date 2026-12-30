@@ -52,16 +52,19 @@ Page privée : https://zitdantes.github.io/mfs/admin.html (non liée depuis le s
 non indexée). Connexion Google avec une adresse listée dans les règles.
 
 - Totaux (civil, célébration, brunch, enfants par date) et tableau de toutes les réponses
-- **Filtres** : recherche, présence, brunch, enfants, +1, allergies. Ils se cumulent ;
+- **Filtres** : recherche, présence, brunch, enfants, +1, allergies, à vérifier. Ils se cumulent ;
   le tableau, les totaux et l’export CSV suivent la sélection
+- **Doublons possibles** : signalés sous le nom (même nom, e-mail, téléphone, ou +1 qui a
+  répondu aussi). Rien n’est supprimé ni décompté automatiquement
+- **Modifier** : corrige une réponse (déjà permis aux admins par les règles)
 - **Télécharger (CSV)** : s’ouvre dans Excel ou Google Sheets (séparateur `;`)
 - **Importer un CSV** : colonnes dans l’ordre ci-dessous (en-têtes libres) ; réimporter
   le même fichier ne crée pas de doublon.
 
 Colonnes : `timestamp | parcours | evenement | nom | plus_un | plus_un_nom | email | telephone | participation | enfants | brunch | nb_enfants | allergies | message | id`
 
-Le CSV téléchargé ajoute à la fin `enfants_civil` et `enfants_celebration`, calculées
-depuis `nb_enfants` et ignorées à l’import.
+Le CSV téléchargé ajoute à la fin `enfants_civil`, `enfants_celebration`, `plus_un_civil` et
+`plus_un_celebration`, calculées depuis `nb_enfants` et `plus_un`, ignorées à l’import.
 
 ### Si l’envoi échoue (réseau…)
 
@@ -77,6 +80,10 @@ depuis `nb_enfants` et ignorées à l’import.
 - Invité civil seul : `evenement=civil`, `participation=oui|non`, `brunch` vide
 - Invité religieux seul : `evenement=religieux`, `participation=oui|non`, `brunch=oui|non`
 - Invité aux deux : `evenement=combined`, `participation=les-deux|civil|religieux|aucun`, `brunch` si célébration
+- `plus_un` : `oui|non`, ou `civil|célébration` pour un invité présent aux deux dates (ex. `oui|non` = au civil
+  seulement). Un simple `oui` sur une ancienne réponse « aux deux » compte pour les deux dates.
+- Agenda : fichiers dans `assets/agenda/` et liens Google dans les pages ; à mettre à jour ensemble
+  quand le lieu et l’heure de l’église seront connus.
 
 - Enfants : `enfants=oui|non`. `nb_enfants` est un nombre, ou `civil|célébration` (ex. `2|0`)
   pour un invité présent aux deux dates. Les anciennes réponses « aux deux » n’ont qu’un nombre

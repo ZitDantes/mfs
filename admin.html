@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Réponses RSVP — Sandy &amp; Flav</title>
-    <link rel="stylesheet" href="css/styles.css?v=14" />
+    <link rel="stylesheet" href="css/styles.css?v=15" />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
@@ -43,6 +43,19 @@
       .admin__count { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; margin: 0 0 1rem; color: var(--ink-soft); }
       .admin__count .admin__more { font-size: 0.95rem; color: var(--leaf); margin: 0; }
       .admin td.admin__empty { padding: 1.5rem 1rem; color: var(--ink-soft); }
+      .admin__del.admin__edit { color: var(--leaf); border-color: var(--line); margin-right: 0.35rem; }
+      .admin__edit:hover { background: var(--cream-deep); }
+      .admin__dup { display: block; font-size: 0.8rem; color: #8a3b2b; white-space: normal; min-width: 11rem; }
+      .admin__dups { color: #8a3b2b; margin: 0 0 1rem; }
+      .admin__dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--line); padding: 1.25rem; }
+      .admin__dialog::backdrop { background: rgba(44, 42, 38, 0.5); }
+      .admin__dialog h2 { font-family: var(--font-display); margin: 0 0 1rem; }
+      .admin__dialog form { display: grid; gap: 0.8rem; }
+      .admin__dialog label { display: grid; gap: 0.25rem; color: var(--ink-soft); font-size: 0.9rem; }
+      .admin__dialog label.is-check { display: flex; gap: 0.5rem; align-items: center; }
+      .admin__dialog input:not([type="checkbox"]), .admin__dialog select { font: inherit; font-size: 1rem; width: 100%; height: 2.6rem; padding: 0 0.6rem; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+      .admin__dialog p { margin: 0; color: #8a3b2b; }
+      .admin__dialog-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: flex-end; }
       .admin [hidden] { display: none !important; }
     </style>
   </head>
@@ -107,10 +120,22 @@
             <option value="sans-allergies">Non renseignées</option>
           </select>
         </label>
+        <label>À vérifier
+          <select id="f-verifier">
+            <option value="">Toutes</option>
+            <option value="doublons">Doublons possibles</option>
+            <option value="plus-un-a-preciser">+1 : date à préciser</option>
+          </select>
+        </label>
       </form>
       <p class="admin__count" id="count" hidden>
         <span id="count-text" role="status"></span>
         <button class="admin__more" id="reset" type="button">Effacer les filtres</button>
+      </p>
+
+      <p class="admin__dups" id="dups" hidden>
+        <span id="dups-text"></span>
+        <button class="admin__more" id="dups-show" type="button">Les afficher</button>
       </p>
 
       <section id="stats" class="admin__stats" hidden></section>
@@ -120,6 +145,32 @@
           <tbody id="tbody"></tbody>
         </table>
       </div>
+
+      <dialog class="admin__dialog" id="edit" aria-labelledby="edit-title">
+        <h2 id="edit-title">Modifier la réponse</h2>
+        <form id="edit-form">
+          <label>Nom <input name="nom" required maxlength="200" /></label>
+          <label>E-mail <input name="email" type="email" maxlength="200" /></label>
+          <label>Téléphone <input name="telephone" type="tel" maxlength="60" /></label>
+          <label>Participation <select name="participation" required></select></label>
+          <label data-on="civil">Enfants au civil <input name="kids_civil" type="number" min="0" max="20" /></label>
+          <label data-on="relig">Enfants à la célébration <input name="kids_relig" type="number" min="0" max="20" /></label>
+          <label class="is-check" data-on="civil"><input name="plus_civil" type="checkbox" /> Vient avec un +1 au civil</label>
+          <label class="is-check" data-on="relig"><input name="plus_relig" type="checkbox" /> Vient avec un +1 à la célébration</label>
+          <label data-on="plus">Nom du +1 <input name="plus_un_nom" maxlength="200" /></label>
+          <label data-on="relig">Brunch
+            <select name="brunch">
+              <option value="">Non précisé</option><option value="oui">Oui</option><option value="non">Non</option>
+            </select>
+          </label>
+          <label data-on="relig">Allergies <input name="allergies" maxlength="1000" /></label>
+          <p id="edit-error" role="alert"></p>
+          <div class="admin__dialog-actions">
+            <button class="btn btn--outline" id="edit-cancel" type="button">Annuler</button>
+            <button class="btn" id="edit-save" type="submit">Enregistrer</button>
+          </div>
+        </form>
+      </dialog>
     </main>
 
     <script src="js/firebase-config.js?v=1"></script>
@@ -145,6 +196,8 @@
       const HIDDEN = new Set(["id", "nb_enfants"]);
       // Enfants par date : calculés depuis enfants / nb_enfants, jamais stockés.
       const KIDS = [["enfants_civil", "Enfants civil"], ["enfants_celebration", "Enfants célébration"]];
+      // +1 par date : ajoutés à la fin du CSV, le tableau garde une seule colonne.
+      const PLUS = [["plus_un_civil", "+1 civil"], ["plus_un_celebration", "+1 célébration"]];
       const SHOWN = COLUMNS.filter(([k]) => !HIDDEN.has(k))
         .flatMap((c) => (c[0] === "enfants" ? KIDS : [c]));
       const CLIP_CHARS = 90;
@@ -165,6 +218,7 @@
       const auth = getAuth(app);
       const db = getFirestore(app);
       let rows = [];
+      let dups = new Map();
 
       $("login").onclick = () =>
         signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => msg("Connexion impossible : " + e.message, true));
@@ -183,7 +237,7 @@
         $("login").hidden = !!user;
         ["logout", "csv", "import-label"].forEach((id) => ($(id).hidden = !user));
         $("who").textContent = user ? "Connecté : " + user.email : "";
-        ["filters", "count", "stats", "table-wrap"].forEach((id) => ($(id).hidden = true));
+        ["filters", "count", "stats", "dups", "table-wrap"].forEach((id) => ($(id).hidden = true));
         if (!user) return msg("Connectez-vous avec un compte autorisé pour voir les réponses.");
         await load();
       });
@@ -194,6 +248,7 @@
           const snap = await getDocs(collection(db, "rsvp"));
           rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           rows.sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+          dups = findDuplicates(rows);
           render();
           msg(rows.length + " réponse(s).");
         } catch (e) {
@@ -225,9 +280,30 @@
         const count = key === "enfants_civil" ? kids(r).civil : kids(r).relig;
         return sharedKids(r) ? count + " (réponse commune)" : String(count);
       };
+      // plus_un vaut "civil|célébration" (ex. "oui|non") pour un invité présent
+      // aux deux dates, sinon oui / non. Un ancien « oui » commun compte partout.
+      const plus = (r) => {
+        const [c, rel = c] = String(r.plus_un ?? "").split("|");
+        return { civil: civil(r) && c === "oui" ? 1 : 0, relig: relig(r) && rel === "oui" ? 1 : 0 };
+      };
+      const hasPlus = (r) => plus(r).civil + plus(r).relig > 0;
+      const sharedPlus = (r) => civil(r) && relig(r) && r.plus_un === "oui";
+      const plusCell = (r) => {
+        const p = plus(r);
+        if (sharedPlus(r)) return "oui (réponse commune)";
+        if (!civil(r) || !relig(r) || !hasPlus(r)) return r.plus_un || "";
+        return p.civil && p.relig ? "aux deux dates" : p.civil ? "au civil seulement" : "à la célébration seulement";
+      };
+      // Cellule d’une colonne calculée ou d’un champ enregistré.
+      const cellText = (r, key) => {
+        if (isKids(key)) return kidsCell(r, key);
+        if (key === "plus_un_civil") return civil(r) && r.plus_un ? (plus(r).civil ? "oui" : "non") : "";
+        if (key === "plus_un_celebration") return relig(r) && r.plus_un ? (plus(r).relig ? "oui" : "non") : "";
+        return r[key];
+      };
       const isKids = (key) => KIDS.some(([k]) => k === key);
       const sum = (list, date) =>
-        list.reduce((t, r) => t + 1 + (r.plus_un === "oui" ? 1 : 0) + kids(r)[date], 0);
+        list.reduce((t, r) => t + 1 + plus(r)[date] + kids(r)[date], 0);
       const sumKids = (list, date) => list.reduce((t, r) => t + kids(r)[date], 0);
 
       // Filtres : la valeur de chaque option sert aussi au nom du fichier exporté.
@@ -244,14 +320,41 @@
         "enfants-celebration": (r) => kids(r).relig > 0,
         "sans-enfants": (r) => coming(r.participation) && !kids(r).civil && !kids(r).relig,
         "enfants-a-preciser": sharedKids,
-        "avec-plus-un": (r) => r.plus_un === "oui",
-        "sans-plus-un": (r) => coming(r.participation) && r.plus_un !== "oui",
+        "avec-plus-un": hasPlus,
+        "sans-plus-un": (r) => coming(r.participation) && !hasPlus(r),
         allergies: (r) => !!String(r.allergies || "").trim(),
         "sans-allergies": (r) => !String(r.allergies || "").trim(),
+        doublons: (r) => dups.has(r.id),
+        "plus-un-a-preciser": sharedPlus,
       };
       const SEARCHED = ["nom", "plus_un_nom", "email", "telephone", "allergies", "message"];
       // Sans accents ni majuscules : « melanie » trouve « Mélanie ».
       const fold = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      // Doublons possibles : même nom (dans n’importe quel ordre), même e-mail, même
+      // téléphone, ou +1 qui a aussi répondu de son côté. Rien n’est supprimé ni décompté.
+      function findDuplicates(list) {
+        const nameKey = (v) => fold(v).split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+        const phoneKey = (v) => { const d = String(v ?? "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-9) : ""; };
+        const info = list.map((r) => ({
+          r, name: nameKey(r.nom), plus: hasPlus(r) ? nameKey(r.plus_un_nom) : "",
+          email: fold(r.email).trim(), phone: phoneKey(r.telephone),
+        }));
+        const found = new Map();
+        const add = (r, text) => found.set(r.id, [...(found.get(r.id) || []), text]);
+        info.forEach((a, i) => info.slice(i + 1).forEach((b) => {
+          const same = (k) => a[k] && a[k] === b[k];
+          const why = same("name") ? "même nom" : same("email") ? "même e-mail" : same("phone") ? "même téléphone" : "";
+          if (why) {
+            add(a.r, why + " que « " + b.r.nom + " »");
+            add(b.r, why + " que « " + a.r.nom + " »");
+          } else if ((a.plus && a.plus === b.name) || (b.plus && b.plus === a.name)) {
+            const [host, guest] = a.plus && a.plus === b.name ? [a.r, b.r] : [b.r, a.r];
+            add(host, "son +1 a aussi répondu");
+            add(guest, "déjà +1 de « " + host.nom + " »");
+          }
+        }));
+        return found;
+      }
       const activeFilters = () =>
         [...$("filters").querySelectorAll("select")].map((el) => el.value).filter(Boolean);
       const searchWords = () => fold($("f-search").value).split(/\s+/).filter(Boolean);
@@ -275,6 +378,8 @@
         $("count-text").textContent = filtered
           ? list.length + " réponse(s) sur " + rows.length + ". Les totaux et l’export suivent les filtres."
           : "";
+        $("dups").hidden = !dups.size || $("f-verifier").value === "doublons";
+        $("dups-text").textContent = dups.size + " réponses semblent en double et sont peut-être comptées deux fois.";
         $("csv").textContent = filtered ? "Télécharger la sélection (CSV)" : "Télécharger (CSV)";
         $("csv").disabled = !list.length;
         const stats = [
@@ -305,11 +410,16 @@
           });
           del.onclick = () => removeRow(r, del);
           const tdDel = document.createElement("td");
-          tdDel.append(del);
+          const edit = Object.assign(document.createElement("button"), {
+            type: "button", className: "admin__del admin__edit", textContent: "Modifier",
+            title: "Modifier cette réponse",
+          });
+          edit.onclick = () => openEdit(r);
+          tdDel.append(edit, del);
           tr.append(tdDel);
           SHOWN.forEach(([key]) => {
             const td = document.createElement("td");
-            const value = isKids(key) ? kidsCell(r, key) : key === "timestamp" && r.timestamp
+            const value = isKids(key) ? kidsCell(r, key) : key === "plus_un" ? plusCell(r) : key === "timestamp" && r.timestamp
               ? new Date(r.timestamp).toLocaleString("fr-FR") : r[key] || "";
             if (WRAP.has(key)) {
               td.className = "wrap";
@@ -329,6 +439,11 @@
             } else {
               td.textContent = value;
             }
+            if (key === "nom" && dups.has(r.id)) {
+              td.append(Object.assign(document.createElement("span"), {
+                className: "admin__dup", textContent: "Doublon possible : " + dups.get(r.id).join(", "),
+              }));
+            }
             tr.append(td);
           });
           return tr;
@@ -344,6 +459,79 @@
         }
         ["filters", "stats", "table-wrap"].forEach((id) => ($(id).hidden = false));
       }
+
+      /* ---------- Modifier une réponse ---------- */
+      const form = $("edit-form");
+      const f = form.elements;
+      let editing = null;
+
+      const draft = () => ({ ...editing, participation: f.participation.value });
+      function syncEdit() {
+        const d = draft();
+        const on = { civil: civil(d), relig: relig(d) };
+        on.plus = (on.civil && f.plus_civil.checked) || (on.relig && f.plus_relig.checked);
+        form.querySelectorAll("[data-on]").forEach((el) => (el.hidden = !on[el.dataset.on]));
+        return on;
+      }
+
+      function openEdit(r) {
+        editing = r;
+        const single = ["civil", "religieux"].includes(r.evenement);
+        const options = single
+          ? [["oui", "Vient"], ["non", "Ne vient pas"]]
+          : [["les-deux", "Aux deux"], ["civil", "Au civil seulement"],
+             ["religieux", "À la célébration seulement"], ["aucun", "À aucun des deux"]];
+        if (!options.some(([v]) => v === r.participation)) options.push([r.participation, r.participation]);
+        f.participation.replaceChildren(...options.map(([v, label]) => new Option(label, v)));
+        ["nom", "email", "telephone", "participation", "plus_un_nom", "brunch", "allergies"]
+          .forEach((k) => (f[k].value = r[k] || ""));
+        f.kids_civil.value = kids(r).civil;
+        f.kids_relig.value = kids(r).relig;
+        f.plus_civil.checked = !!plus(r).civil;
+        f.plus_relig.checked = !!plus(r).relig;
+        $("edit-error").textContent = "";
+        syncEdit();
+        $("edit").showModal();
+      }
+
+      form.oninput = syncEdit;
+      $("edit-cancel").onclick = () => $("edit").close();
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const on = syncEdit();
+        const r = draft();
+        ["nom", "email", "telephone"].forEach((k) => (r[k] = f[k].value.trim()));
+        const dates = ["civil", "relig"].filter((d) => on[d]);
+        const counts = dates.map((d) => n(f["kids_" + d].value));
+        const pluses = dates.map((d) => (f["plus_" + d].checked ? "oui" : "non"));
+        const anyKids = counts.some(Boolean);
+        const anyPlus = pluses.includes("oui");
+        // Une question laissée sans réponse par l’invité reste sans réponse.
+        r.enfants = !dates.length ? "" : anyKids ? "oui" : r.enfants ? "non" : "";
+        r.nb_enfants = anyKids ? counts.join("|") : "";
+        r.plus_un = !dates.length ? "" : anyPlus ? pluses.join("|") : r.plus_un ? "non" : "";
+        r.plus_un_nom = anyPlus ? f.plus_un_nom.value.trim() : "";
+        r.brunch = on.relig ? f.brunch.value : "";
+        if (on.relig) r.allergies = f.allergies.value.trim();
+        if (!r.nom) return ($("edit-error").textContent = "Le nom est obligatoire.");
+        $("edit-save").disabled = true;
+        try {
+          await setDoc(doc(db, "rsvp", r.id), r);
+          $("edit").close();
+          await load();
+          msg("Réponse de « " + r.nom + " » modifiée.");
+        } catch (err) {
+          $("edit-error").textContent = "Modification impossible : " + err.message;
+        } finally {
+          $("edit-save").disabled = false;
+        }
+      };
+
+      $("dups-show").onclick = () => {
+        $("filters").reset();
+        $("f-verifier").value = "doublons";
+        render();
+      };
 
       async function removeRow(r, btn) {
         if (!confirm("Supprimer définitivement la réponse de « " + (r.nom || "?") + " » ?")) return;
@@ -361,9 +549,9 @@
       function downloadCsv() {
         const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
         // Colonnes par date ajoutées après « id » : l’import les ignore.
-        const cols = COLUMNS.concat(KIDS).map(([k]) => k);
+        const cols = COLUMNS.concat(KIDS, PLUS).map(([k]) => k);
         const lines = [cols.join(";")]
-          .concat(visibleRows().map((r) => cols.map((k) => esc(isKids(k) ? kidsCell(r, k) : r[k])).join(";")));
+          .concat(visibleRows().map((r) => cols.map((k) => esc(cellText(r, k))).join(";")));
         const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);

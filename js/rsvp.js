@@ -134,6 +134,17 @@
     };
   }
 
+  var PLUS_UN_WHERE = {
+    "oui|oui": "aux deux événements",
+    "oui|non": "au mariage civil seulement",
+    "non|oui": "à la célébration seulement",
+  };
+
+  /** Le +1 est demandé par date seulement si l’invité vient aux deux. */
+  function asksPlusUnDates(evenement, participation) {
+    return evenement === "combined" && participation === "les-deux";
+  }
+
   function togglePlusUn(form) {
     var yes = form.querySelector('input[name="plus_un"][value="oui"]');
     var fields = form.querySelector(".plus1-fields");
@@ -145,6 +156,23 @@
     if (nom) {
       nom.required = show;
       if (!show) nom.value = "";
+    }
+
+    var dates = form.querySelector("[data-plus1-dates]");
+    if (dates) {
+      var selected = form.querySelector('input[name="participation"]:checked');
+      var showDates =
+        show &&
+        asksPlusUnDates(
+          form.getAttribute("data-evenement") || "",
+          selected ? selected.value : ""
+        );
+      dates.hidden = !showDates;
+      if (!showDates) {
+        dates.querySelectorAll("input").forEach(function (input) {
+          input.checked = false;
+        });
+      }
     }
   }
 
@@ -184,6 +212,12 @@
 
     var plusUn = coming ? String(data.get("plus_un") || "") : "";
     var plusUnNom = String(data.get("plus_un_nom") || "").trim();
+    var withPlusUn = plusUn === "oui";
+    // Invité aux deux dates : plus_un = "civil|célébration" (ex. "oui|non").
+    // Même champ qu’avant, pour ne pas republier les règles Firestore.
+    if (withPlusUn && asksPlusUnDates(evenement, participation)) {
+      plusUn = String(data.get("plus_un_dates") || "");
+    }
 
     return {
       id: makeId(),
@@ -192,7 +226,7 @@
       evenement: evenement,
       nom: String(data.get("nom") || "").trim(),
       plus_un: plusUn,
-      plus_un_nom: plusUn === "oui" ? plusUnNom : "",
+      plus_un_nom: withPlusUn ? plusUnNom : "",
       email: String(data.get("email") || "").trim(),
       telephone: String(data.get("telephone") || "").trim(),
       participation: participation,
@@ -206,6 +240,15 @@
 
   function validate(payload, form) {
     if (!payload.nom) return "Indiquez votre nom.";
+    if (!payload.email && !payload.telephone) {
+      return "Indiquez un e-mail ou un téléphone, pour pouvoir vous joindre.";
+    }
+    if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+      return "Vérifiez votre adresse e-mail.";
+    }
+    if (payload.telephone && payload.telephone.replace(/\D/g, "").length < 8) {
+      return "Vérifiez votre numéro de téléphone.";
+    }
     if (!payload.participation) return "Indiquez votre participation.";
 
     if (isComing(payload.participation)) {
@@ -214,10 +257,12 @@
         childrenDates(payload.evenement, payload.participation)
       );
       if (children.error) return children.error;
-      if (!payload.plus_un) return "Indiquez si vous venez avec un +1.";
-      if (payload.plus_un === "oui" && !payload.plus_un_nom) {
+      var plusUn = new FormData(form).get("plus_un");
+      if (!plusUn) return "Indiquez si vous venez avec un +1.";
+      if (plusUn === "oui" && !payload.plus_un_nom) {
         return "Indiquez le nom de votre +1.";
       }
+      if (!payload.plus_un) return "Indiquez à quelles dates vient votre +1.";
     }
 
     var brunchFields = form.querySelectorAll('input[name="brunch"]');
@@ -315,9 +360,12 @@
       rows.splice(1, 0, {
         label: "+1",
         value:
-          payload.plus_un === "oui"
-            ? payload.plus_un_nom
-            : "Sans accompagnant",
+          payload.plus_un === "non"
+            ? "Sans accompagnant"
+            : payload.plus_un_nom +
+              (PLUS_UN_WHERE[payload.plus_un]
+                ? " (" + PLUS_UN_WHERE[payload.plus_un] + ")"
+                : ""),
       });
     }
 
@@ -465,8 +513,6 @@
     success.querySelector(".form__success-stamp em").textContent = "Sandy & Flav";
     success.querySelector(".form__success-eyebrow").textContent = "Confirmation";
     success.querySelector("h3").textContent = "Merci";
-    success.querySelector(".form__success-text").textContent =
-      "Votre réponse a bien été envoyée. On a hâte de célébrer avec vous.";
     success.querySelector("[data-success-home]").textContent = "Retour à l’accueil";
 
     // Liens créés après le boot : propager ?i= via le contrat MFSInvite.
@@ -484,12 +530,13 @@
     var success = getOrCreateSuccess(form);
     var firstName = (payload.nom || "").trim().split(/\s+/)[0];
     var text = success.querySelector(".form__success-text");
-    if (firstName) {
-      text.textContent =
-        "Merci " +
-        firstName +
-        " — votre réponse a bien été envoyée. On a hâte de célébrer avec vous.";
-    }
+    text.textContent =
+      "Merci" +
+      (firstName ? " " + firstName : "") +
+      " — votre réponse a bien été envoyée. " +
+      (isComing(payload.participation)
+        ? "On a hâte de célébrer avec vous."
+        : "Vous allez nous manquer, et nous penserons à vous.");
 
     Array.prototype.forEach.call(form.children, function (child) {
       if (child === success) return;

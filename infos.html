@@ -5,7 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Infos pratiques — Sandy & Flav" />
     <title>Infos pratiques — Sandy &amp; Flav</title>
-    <link rel="stylesheet" href="css/styles.css?v=14" />
+    <!-- Aperçu du lien (WhatsApp, Messenger…). Pas de og:url : il ferait perdre le ?i= du lien partagé. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="Sandy &amp; Flav se marient" />
+    <meta property="og:description" content="Toutes les informations et votre réponse à l’invitation." />
+    <meta property="og:image" content="https://zitdantes.github.io/mfs/assets/photo-couple.jpg" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="768" />
+    <meta property="og:image:alt" content="Portrait de Sandy et Flav" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="css/styles.css?v=15" />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
@@ -323,6 +333,38 @@
           </div>
         </section>
 
+        <section class="section" id="questions">
+          <p class="section__eyebrow">Bon à savoir</p>
+          <h2 class="section__title">Questions fréquentes</h2>
+          <details class="faq">
+            <summary>Puis-je venir avec mes enfants ou un +1&nbsp;?</summary>
+            <p>
+              Indiquez-le dans votre réponse&nbsp;: le formulaire demande le nombre
+              d’enfants et le nom de votre +1.
+              <span data-show-both>Vous pouvez répondre différemment pour chaque date.</span>
+            </p>
+          </details>
+          <details class="faq" data-show-both>
+            <summary>Dois-je répondre une fois par événement&nbsp;?</summary>
+            <p>
+              Non, <a href="index.html#rsvp">une seule réponse</a> suffit pour les
+              deux dates.
+            </p>
+          </details>
+          <details class="faq" data-show-religieux>
+            <summary>J’ai une allergie ou un régime particulier</summary>
+            <p>Signalez-le dans votre réponse, dans le champ prévu pour les repas.</p>
+          </details>
+          <details class="faq" data-show-religieux>
+            <summary>Où dormir sur place&nbsp;?</summary>
+            <p>
+              Quelques adresses proches du Domaine sont dans la
+              <a href="#hebergements">liste des hébergements</a>.
+            </p>
+          </details>
+          <!-- À compléter avec les mariés : tenue, parking, horaires de fin, contact. -->
+        </section>
+
         <section class="section" data-show-civil-only>
           <p class="section__eyebrow">Le jour J</p>
           <h2 class="section__title">Petit rappel</h2>
@@ -341,7 +383,7 @@
 
     <script src="js/invite.js?v=3"></script>
     <script src="js/firebase-config.js?v=1"></script>
-    <script src="js/rsvp.js?v=10"></script>
+    <script src="js/rsvp.js?v=12"></script>
     <script src="js/hebergements.js?v=2"></script>
   </body>
 </html>

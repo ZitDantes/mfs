@@ -1175,3 +1175,51 @@ select:focus {
   margin-top: 0.3rem;
   color: var(--leaf);
 }
+
+/* Agenda et questions fréquentes */
+.agenda {
+  margin: 0.65rem 0;
+}
+
+.agenda summary,
+.faq summary {
+  cursor: pointer;
+  color: var(--leaf);
+}
+
+.agenda summary {
+  display: inline-block;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.agenda a {
+  display: block;
+  width: fit-content;
+  padding: 0.5rem 0 0;
+}
+
+.faq {
+  border-top: 1px solid var(--line);
+  padding: 0.85rem 0;
+}
+
+.faq:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+
+.faq summary {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.2rem;
+}
+
+.faq p {
+  margin: 0.6rem 0 0;
+  color: var(--ink-soft);
+}
+
+.form__hint--wide {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}

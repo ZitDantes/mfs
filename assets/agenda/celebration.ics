@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sandy et Flav//Mariage//FR
+BEGIN:VEVENT
+UID:celebration@mfs-mariage
+DTSTAMP:20261230T120000Z
+DTSTART;VALUE=DATE:20270717
+DTEND;VALUE=DATE:20270719
+SUMMARY:Célébration du mariage de Sandy & Flav
+LOCATION:Domaine de la Brosse Montmort
+DESCRIPTION:Samedi 17 juillet : cérémonie religieuse (lieu et heure à 
+ confirmer)\, cocktail\, dîner et soirée. Dimanche 18 juillet : brunch.
+END:VEVENT
+END:VCALENDAR

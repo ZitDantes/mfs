@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sandy et Flav//Mariage//FR
+BEGIN:VEVENT
+UID:mariage-civil@mfs-mariage
+DTSTAMP:20261230T120000Z
+DTSTART:20270605T141500Z
+DTEND:20270605T154500Z
+SUMMARY:Mariage civil de Sandy & Flav
+LOCATION:Mairie\, 8 Rue de l’Église\, 91360 Épinay-sur-Orge
+DESCRIPTION:Cérémonie à la mairie à 16h15\, puis vin d’honneur à 1
+ 7h45 à la Salle des Templiers\, Rue de la Croix Ronde\, Épinay-sur-Org
+ e.
+END:VEVENT
+END:VCALENDAR
