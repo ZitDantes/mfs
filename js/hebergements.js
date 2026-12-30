@@ -45,6 +45,12 @@
     var name = document.createElement("strong");
     name.textContent = place.dataset.name || place.querySelector("h3").textContent;
     box.appendChild(name);
+    var distance = place.querySelector("[data-distance]");
+    if (distance) {
+      var line = document.createElement("div");
+      line.textContent = distance.textContent;
+      box.appendChild(line);
+    }
     place.querySelectorAll("a").forEach(function (link) {
       box.appendChild(link.cloneNode(true));
     });
