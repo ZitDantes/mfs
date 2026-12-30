@@ -81,8 +81,11 @@
       ];
       const WRAP = new Set(["allergies", "message"]);
       // Colonnes gardées dans le CSV mais pas affichées dans le tableau.
-      const HIDDEN = new Set(["id"]);
-      const SHOWN = COLUMNS.filter(([k]) => !HIDDEN.has(k));
+      const HIDDEN = new Set(["id", "nb_enfants"]);
+      // Enfants par date : calculés depuis enfants / nb_enfants, jamais stockés.
+      const KIDS = [["enfants_civil", "Enfants civil"], ["enfants_celebration", "Enfants célébration"]];
+      const SHOWN = COLUMNS.filter(([k]) => !HIDDEN.has(k))
+        .flatMap((c) => (c[0] === "enfants" ? KIDS : [c]));
       const CLIP_CHARS = 90;
 
       const $ = (id) => document.getElementById(id);
@@ -139,17 +142,35 @@
       const coming = (p) => ["oui", "civil", "religieux", "les-deux"].includes(p);
       const civil = (r) => ["oui", "civil", "les-deux"].includes(r.participation) && r.evenement !== "religieux";
       const relig = (r) => ["oui", "religieux", "les-deux"].includes(r.participation) && r.evenement !== "civil";
-      const people = (r) => 1 + (r.plus_un === "oui" ? 1 : 0) + (r.enfants === "oui" ? n(r.nb_enfants) : 0);
-      const sum = (list) => list.reduce((t, r) => t + people(r), 0);
+      // nb_enfants vaut "civil|célébration" (ex. "2|0") pour un invité présent aux
+      // deux dates, sinon un simple nombre. Les anciennes réponses « aux deux »
+      // n’ont qu’un nombre commun : il compte pour chaque date.
+      const kids = (r) => {
+        const [c, rel = c] = r.enfants === "oui" ? String(r.nb_enfants ?? "").split("|") : ["0"];
+        return { civil: civil(r) ? n(c) : 0, relig: relig(r) ? n(rel) : 0 };
+      };
+      const sharedKids = (r) =>
+        civil(r) && relig(r) && r.enfants === "oui" && !String(r.nb_enfants ?? "").includes("|");
+      const kidsCell = (r, key) => {
+        const here = key === "enfants_civil" ? civil(r) : relig(r);
+        if (!here || !r.enfants) return "";
+        const count = key === "enfants_civil" ? kids(r).civil : kids(r).relig;
+        return sharedKids(r) ? count + " (réponse commune)" : String(count);
+      };
+      const isKids = (key) => KIDS.some(([k]) => k === key);
+      const sum = (list, date) =>
+        list.reduce((t, r) => t + 1 + (r.plus_un === "oui" ? 1 : 0) + kids(r)[date], 0);
+      const sumKids = (date) => rows.reduce((t, r) => t + kids(r)[date], 0);
 
       function render() {
         const stats = [
           [rows.length, "réponses"],
           [rows.filter((r) => !coming(r.participation)).length, "ne viennent pas"],
-          [sum(rows.filter(civil)), "personnes au civil"],
-          [sum(rows.filter(relig)), "personnes à la célébration"],
-          [sum(rows.filter((r) => coming(r.participation) && r.brunch === "oui")), "personnes au brunch"],
-          [rows.reduce((t, r) => t + (coming(r.participation) && r.enfants === "oui" ? n(r.nb_enfants) : 0), 0), "enfants"],
+          [sum(rows.filter(civil), "civil"), "personnes au civil"],
+          [sum(rows.filter(relig), "relig"), "personnes à la célébration"],
+          [sum(rows.filter((r) => coming(r.participation) && r.brunch === "oui"), "relig"), "personnes au brunch"],
+          [sumKids("civil"), "enfants au civil"],
+          [sumKids("relig"), "enfants à la célébration"],
         ];
         $("stats").replaceChildren(...stats.map(([v, label]) => {
           const el = document.createElement("div");
@@ -174,7 +195,7 @@
           tr.append(tdDel);
           SHOWN.forEach(([key]) => {
             const td = document.createElement("td");
-            const value = key === "timestamp" && r.timestamp
+            const value = isKids(key) ? kidsCell(r, key) : key === "timestamp" && r.timestamp
               ? new Date(r.timestamp).toLocaleString("fr-FR") : r[key] || "";
             if (WRAP.has(key)) {
               td.className = "wrap";
@@ -216,8 +237,10 @@
 
       function downloadCsv() {
         const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-        const lines = [COLUMNS.map(([k]) => k).join(";")]
-          .concat(rows.map((r) => COLUMNS.map(([k]) => esc(r[k])).join(";")));
+        // Colonnes par date ajoutées après « id » : l’import les ignore.
+        const cols = COLUMNS.concat(KIDS).map(([k]) => k);
+        const lines = [cols.join(";")]
+          .concat(rows.map((r) => cols.map((k) => esc(isKids(k) ? kidsCell(r, k) : r[k])).join(";")));
         const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);

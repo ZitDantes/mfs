@@ -51,12 +51,15 @@ personnelle à renouveler : la sécurité est assurée par les règles
 Page privée : https://zitdantes.github.io/mfs/admin.html (non liée depuis le site,
 non indexée). Connexion Google avec une adresse listée dans les règles.
 
-- Totaux (civil, célébration, brunch, enfants) et tableau de toutes les réponses
+- Totaux (civil, célébration, brunch, enfants par date) et tableau de toutes les réponses
 - **Télécharger (CSV)** : s’ouvre dans Excel ou Google Sheets (séparateur `;`)
 - **Importer un CSV** : colonnes dans l’ordre ci-dessous (en-têtes libres) ; réimporter
   le même fichier ne crée pas de doublon.
 
 Colonnes : `timestamp | parcours | evenement | nom | plus_un | plus_un_nom | email | telephone | participation | enfants | brunch | nb_enfants | allergies | message | id`
+
+Le CSV téléchargé ajoute à la fin `enfants_civil` et `enfants_celebration`, calculées
+depuis `nb_enfants` et ignorées à l’import.
 
 ### Si l’envoi échoue (réseau…)
 
@@ -72,6 +75,10 @@ Colonnes : `timestamp | parcours | evenement | nom | plus_un | plus_un_nom | ema
 - Invité civil seul : `evenement=civil`, `participation=oui|non`, `brunch` vide
 - Invité religieux seul : `evenement=religieux`, `participation=oui|non`, `brunch=oui|non`
 - Invité aux deux : `evenement=combined`, `participation=les-deux|civil|religieux|aucun`, `brunch` si célébration
+
+- Enfants : `enfants=oui|non`. `nb_enfants` est un nombre, ou `civil|célébration` (ex. `2|0`)
+  pour un invité présent aux deux dates. Les anciennes réponses « aux deux » n’ont qu’un nombre
+  commun : `admin.html` le compte pour chaque date et affiche « (réponse commune) ».
 
 Liste civil ≈ `participation` in (`oui`, `civil`, `les-deux`) selon le parcours.  
 Liste religieux ≈ `participation` in (`oui`, `religieux`, `les-deux`).  
