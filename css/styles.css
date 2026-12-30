@@ -1082,3 +1082,96 @@ select:focus {
     scroll-behavior: auto !important;
   }
 }
+
+/* Hébergements : choix liste / carte */
+.view-toggle {
+  display: flex;
+  margin: 0 0 1.75rem;
+}
+
+.view-toggle button {
+  padding: 0.6rem 1.4rem;
+  border: 1px solid var(--leaf-soft);
+  background: transparent;
+  color: var(--leaf);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.view-toggle button + button {
+  border-left: 0;
+}
+
+.view-toggle button[aria-pressed="true"] {
+  background: var(--leaf);
+  color: var(--cream);
+}
+
+.map {
+  /* Contexte d’empilement propre : la carte reste sous l’en-tête collant. */
+  isolation: isolate;
+  height: min(26rem, 60vh);
+  border: 1px solid var(--line);
+  background: var(--cream-deep);
+}
+
+.map-status:empty {
+  display: none;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0.75rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.map-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--leaf);
+}
+
+.map-legend .map-legend__venue::before {
+  background: var(--gold);
+}
+
+.map-pin span {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fffaf2;
+  border-radius: 50% 50% 50% 0;
+  background: var(--leaf);
+  box-shadow: 0 2px 6px rgba(44, 42, 38, 0.4);
+  transform: rotate(-45deg);
+}
+
+.map-pin--venue span {
+  background: var(--gold);
+}
+
+.map .leaflet-popup-content {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.map .leaflet-popup-content strong,
+.map .leaflet-popup-content a {
+  display: block;
+}
+
+.map .leaflet-popup-content a {
+  margin-top: 0.3rem;
+  color: var(--leaf);
+}

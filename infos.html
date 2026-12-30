@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Infos pratiques — Sandy & Flav" />
     <title>Infos pratiques — Sandy &amp; Flav</title>
-    <link rel="stylesheet" href="css/styles.css?v=13" />
+    <link rel="stylesheet" href="css/styles.css?v=14" />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
@@ -172,7 +172,30 @@
             auprès de chaque établissement.
           </p>
 
-          <div class="event-block">
+          <div class="view-toggle" role="group" aria-label="Affichage des hébergements" data-view-toggle hidden>
+            <button type="button" data-view="list" aria-pressed="true">Liste</button>
+            <button type="button" data-view="map" aria-pressed="false">Carte</button>
+          </div>
+
+          <div data-view-map hidden>
+            <p class="map-status" role="status" data-map-status></p>
+            <div class="map" data-map></div>
+            <p class="map-legend">
+              <span class="map-legend__venue">Domaine de la Brosse Montmort</span>
+              <span>Hébergements</span>
+            </p>
+            <div data-lat="47.787817" data-lng="1.402906" data-name="Domaine de la Brosse Montmort" data-venue hidden>
+              <a
+                href="https://maps.app.goo.gl/wiqEha24x5qmCYkq5"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Voir sur Google Maps</a
+              >
+            </div>
+          </div>
+
+          <div data-view-list>
+          <div class="event-block" data-lat="47.7725" data-lng="1.395">
             <h3>Gîte de la Madeleine</h3>
             <p>Gîte, 7 chambres</p>
             <p>
@@ -194,7 +217,7 @@
             </p>
           </div>
 
-          <div class="event-block">
+          <div class="event-block" data-lat="47.786" data-lng="1.358682">
             <h3>Gîte Les Mirabelles</h3>
             <p>Gîte, jusqu’à 8 personnes</p>
             <p>
@@ -216,7 +239,7 @@
             </p>
           </div>
 
-          <div class="event-block">
+          <div class="event-block" data-lat="47.746674" data-lng="1.400026">
             <h3>Gîte Levilliers</h3>
             <p>Gîte, 7 personnes</p>
             <p>
@@ -238,7 +261,7 @@
             </p>
           </div>
 
-          <div class="event-block">
+          <div class="event-block" data-lat="47.704685" data-lng="1.321314">
             <h3>Domaine de Champouteau</h3>
             <p>3 gîtes et 4 chambres d’hôtes, jusqu’à 36 personnes</p>
             <p>
@@ -260,7 +283,7 @@
             </p>
           </div>
 
-          <div class="event-block">
+          <div class="event-block" data-lat="47.8231033" data-lng="1.2952204">
             <h3>Hôtel Ô en Couleur</h3>
             <p>Hôtel-restaurant, 12 chambres</p>
             <p>
@@ -280,6 +303,7 @@
                 >Voir sur Google Maps</a
               >
             </p>
+          </div>
           </div>
         </section>
 
@@ -302,5 +326,6 @@
     <script src="js/invite.js?v=3"></script>
     <script src="js/firebase-config.js?v=1"></script>
     <script src="js/rsvp.js?v=10"></script>
+    <script src="js/hebergements.js?v=1"></script>
   </body>
 </html>

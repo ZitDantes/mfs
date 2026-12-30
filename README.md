@@ -97,6 +97,8 @@ css/styles.css
 js/invite.js
 js/rsvp.js
 js/firebase-config.js
+js/hebergements.js  Carte des hébergements (Leaflet + OpenStreetMap, sans clé ni compte)
+vendor/leaflet/  Leaflet 1.9.4, copie locale
 firestore.rules  Règles de sécurité Firestore
 admin.html      Consultation / export des réponses (privée)
 assets/
