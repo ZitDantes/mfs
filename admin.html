@@ -18,6 +18,7 @@
       .admin__who { color: var(--ink-soft); margin-right: auto; }
       .admin__msg { min-height: 1.4em; color: var(--ink-soft); }
       .admin__msg.is-err { color: #8a3b2b; }
+      .admin .btn:disabled { opacity: 0.5; cursor: default; }
       .admin__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
       .admin__stat { background: var(--paper); border: 1px solid var(--line); padding: 0.8rem 1rem; }
       .admin__stat strong { display: block; font-size: 1.6rem; font-family: var(--font-display); }
@@ -33,6 +34,14 @@
       .admin__del { font: inherit; font-size: 0.8rem; color: #8a3b2b; background: none; border: 1px solid rgba(138, 59, 43, 0.4); padding: 0.15rem 0.5rem; cursor: pointer; }
       .admin__del:hover { background: rgba(138, 59, 43, 0.08); }
       .admin__del:disabled { opacity: 0.5; cursor: default; }
+      .admin__filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; align-items: end; margin: 1rem 0 0.75rem; }
+      .admin__filters label { display: grid; gap: 0.25rem; font-size: 0.9rem; color: var(--ink-soft); }
+      @media (max-width: 40rem) { .admin__filters label:first-child { grid-column: 1 / -1; } }
+      .admin__filters input, .admin__filters select { font: inherit; font-size: 1rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); height: 2.6rem; padding: 0 0.6rem; width: 100%; min-width: 0; }
+      .admin__filters .is-on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+      .admin__count { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; margin: 0 0 1rem; color: var(--ink-soft); }
+      .admin__count .admin__more { font-size: 0.95rem; color: var(--leaf); margin: 0; }
+      .admin td.admin__empty { padding: 1.5rem 1rem; color: var(--ink-soft); }
       .admin [hidden] { display: none !important; }
     </style>
   </head>
@@ -51,6 +60,57 @@
         </label>
         <button class="btn btn--outline" id="logout" type="button" hidden>Se déconnecter</button>
       </div>
+
+      <form class="admin__filters" id="filters" aria-label="Filtrer les réponses" hidden>
+        <label>Rechercher
+          <input id="f-search" type="search" placeholder="Nom, e-mail, message…" autocomplete="off" />
+        </label>
+        <label>Présence
+          <select id="f-presence">
+            <option value="">Toutes</option>
+            <option value="civil">Au civil</option>
+            <option value="celebration">À la célébration</option>
+            <option value="deux-dates">Aux deux dates</option>
+            <option value="civil-seulement">Au civil seulement</option>
+            <option value="celebration-seulement">À la célébration seulement</option>
+            <option value="absents">Ne viennent pas</option>
+          </select>
+        </label>
+        <label>Brunch
+          <select id="f-brunch">
+            <option value="">Tous</option>
+            <option value="brunch">Au brunch</option>
+            <option value="sans-brunch">Pas au brunch</option>
+          </select>
+        </label>
+        <label>Enfants
+          <select id="f-enfants">
+            <option value="">Tous</option>
+            <option value="enfants-civil">Avec enfants au civil</option>
+            <option value="enfants-celebration">Avec enfants à la célébration</option>
+            <option value="sans-enfants">Sans enfants</option>
+            <option value="enfants-a-preciser">Réponse commune à préciser</option>
+          </select>
+        </label>
+        <label>+1
+          <select id="f-plus1">
+            <option value="">Tous</option>
+            <option value="avec-plus-un">Avec un +1</option>
+            <option value="sans-plus-un">Sans +1</option>
+          </select>
+        </label>
+        <label>Allergies
+          <select id="f-allergies">
+            <option value="">Toutes</option>
+            <option value="allergies">Renseignées</option>
+            <option value="sans-allergies">Non renseignées</option>
+          </select>
+        </label>
+      </form>
+      <p class="admin__count" id="count" hidden>
+        <span id="count-text" role="status"></span>
+        <button class="admin__more" id="reset" type="button">Effacer les filtres</button>
+      </p>
 
       <section id="stats" class="admin__stats" hidden></section>
       <div class="admin__table-wrap" id="table-wrap" hidden>
@@ -109,13 +169,20 @@
         signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => msg("Connexion impossible : " + e.message, true));
       $("logout").onclick = () => signOut(auth);
       $("csv").onclick = downloadCsv;
+      $("filters").oninput = () => render();
+      $("filters").onsubmit = (e) => e.preventDefault();
+      $("reset").onclick = () => {
+        $("filters").reset();
+        render();
+        $("f-search").focus();
+      };
       $("import").onchange = (e) => importCsv(e.target.files[0]).finally(() => (e.target.value = ""));
 
       onAuthStateChanged(auth, async (user) => {
         $("login").hidden = !!user;
         ["logout", "csv", "import-label"].forEach((id) => ($(id).hidden = !user));
         $("who").textContent = user ? "Connecté : " + user.email : "";
-        $("stats").hidden = $("table-wrap").hidden = true;
+        ["filters", "count", "stats", "table-wrap"].forEach((id) => ($(id).hidden = true));
         if (!user) return msg("Connectez-vous avec un compte autorisé pour voir les réponses.");
         await load();
       });
@@ -160,17 +227,63 @@
       const isKids = (key) => KIDS.some(([k]) => k === key);
       const sum = (list, date) =>
         list.reduce((t, r) => t + 1 + (r.plus_un === "oui" ? 1 : 0) + kids(r)[date], 0);
-      const sumKids = (date) => rows.reduce((t, r) => t + kids(r)[date], 0);
+      const sumKids = (list, date) => list.reduce((t, r) => t + kids(r)[date], 0);
+
+      // Filtres : la valeur de chaque option sert aussi au nom du fichier exporté.
+      const FILTERS = {
+        civil,
+        celebration: relig,
+        "deux-dates": (r) => civil(r) && relig(r),
+        "civil-seulement": (r) => civil(r) && !relig(r),
+        "celebration-seulement": (r) => relig(r) && !civil(r),
+        absents: (r) => !coming(r.participation),
+        brunch: (r) => coming(r.participation) && r.brunch === "oui",
+        "sans-brunch": (r) => coming(r.participation) && r.brunch !== "oui",
+        "enfants-civil": (r) => kids(r).civil > 0,
+        "enfants-celebration": (r) => kids(r).relig > 0,
+        "sans-enfants": (r) => coming(r.participation) && !kids(r).civil && !kids(r).relig,
+        "enfants-a-preciser": sharedKids,
+        "avec-plus-un": (r) => r.plus_un === "oui",
+        "sans-plus-un": (r) => coming(r.participation) && r.plus_un !== "oui",
+        allergies: (r) => !!String(r.allergies || "").trim(),
+        "sans-allergies": (r) => !String(r.allergies || "").trim(),
+      };
+      const SEARCHED = ["nom", "plus_un_nom", "email", "telephone", "allergies", "message"];
+      // Sans accents ni majuscules : « melanie » trouve « Mélanie ».
+      const fold = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const activeFilters = () =>
+        [...$("filters").querySelectorAll("select")].map((el) => el.value).filter(Boolean);
+      const searchWords = () => fold($("f-search").value).split(/\s+/).filter(Boolean);
+
+      // Réponses affichées : le tableau, les totaux et l’export partent tous d’ici.
+      function visibleRows() {
+        const words = searchWords();
+        const active = activeFilters();
+        return rows.filter((r) => {
+          const text = fold(SEARCHED.map((k) => r[k] ?? "").join("\n"));
+          return words.every((w) => text.includes(w)) && active.every((f) => FILTERS[f](r));
+        });
+      }
 
       function render() {
+        const list = visibleRows();
+        const filtered = searchWords().length + activeFilters().length > 0;
+        $("filters").querySelectorAll("input, select").forEach((el) =>
+          el.classList.toggle("is-on", !!el.value.trim()));
+        $("count").hidden = !filtered;
+        $("count-text").textContent = filtered
+          ? list.length + " réponse(s) sur " + rows.length + ". Les totaux et l’export suivent les filtres."
+          : "";
+        $("csv").textContent = filtered ? "Télécharger la sélection (CSV)" : "Télécharger (CSV)";
+        $("csv").disabled = !list.length;
         const stats = [
-          [rows.length, "réponses"],
-          [rows.filter((r) => !coming(r.participation)).length, "ne viennent pas"],
-          [sum(rows.filter(civil), "civil"), "personnes au civil"],
-          [sum(rows.filter(relig), "relig"), "personnes à la célébration"],
-          [sum(rows.filter((r) => coming(r.participation) && r.brunch === "oui"), "relig"), "personnes au brunch"],
-          [sumKids("civil"), "enfants au civil"],
-          [sumKids("relig"), "enfants à la célébration"],
+          [list.length, "réponses"],
+          [list.filter((r) => !coming(r.participation)).length, "ne viennent pas"],
+          [sum(list.filter(civil), "civil"), "personnes au civil"],
+          [sum(list.filter(relig), "relig"), "personnes à la célébration"],
+          [sum(list.filter((r) => coming(r.participation) && r.brunch === "oui"), "relig"), "personnes au brunch"],
+          [sumKids(list, "civil"), "enfants au civil"],
+          [sumKids(list, "relig"), "enfants à la célébration"],
         ];
         $("stats").replaceChildren(...stats.map(([v, label]) => {
           const el = document.createElement("div");
@@ -183,7 +296,7 @@
           document.createElement("th"),
           ...SHOWN.map(([, label]) =>
             Object.assign(document.createElement("th"), { textContent: label })));
-        $("tbody").replaceChildren(...rows.map((r) => {
+        $("tbody").replaceChildren(...list.map((r) => {
           const tr = document.createElement("tr");
           const del = Object.assign(document.createElement("button"), {
             type: "button", className: "admin__del", textContent: "Supprimer",
@@ -219,7 +332,16 @@
           });
           return tr;
         }));
-        $("stats").hidden = $("table-wrap").hidden = false;
+        if (!list.length) {
+          const td = Object.assign(document.createElement("td"), {
+            className: "admin__empty", colSpan: SHOWN.length + 1,
+            textContent: filtered ? "Aucune réponse ne correspond à ces filtres." : "Aucune réponse pour le moment.",
+          });
+          const tr = document.createElement("tr");
+          tr.append(td);
+          $("tbody").append(tr);
+        }
+        ["filters", "stats", "table-wrap"].forEach((id) => ($(id).hidden = false));
       }
 
       async function removeRow(r, btn) {
@@ -240,11 +362,12 @@
         // Colonnes par date ajoutées après « id » : l’import les ignore.
         const cols = COLUMNS.concat(KIDS).map(([k]) => k);
         const lines = [cols.join(";")]
-          .concat(rows.map((r) => cols.map((k) => esc(isKids(k) ? kidsCell(r, k) : r[k])).join(";")));
+          .concat(visibleRows().map((r) => cols.map((k) => esc(isKids(k) ? kidsCell(r, k) : r[k])).join(";")));
         const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "rsvp-" + new Date().toISOString().slice(0, 10) + ".csv";
+        const parts = activeFilters().concat(searchWords().length ? "recherche" : []);
+        a.download = ["rsvp", ...parts, ""].join("-") + new Date().toISOString().slice(0, 10) + ".csv";
         a.click();
         URL.revokeObjectURL(a.href);
       }

@@ -52,6 +52,8 @@ Page privée : https://zitdantes.github.io/mfs/admin.html (non liée depuis le s
 non indexée). Connexion Google avec une adresse listée dans les règles.
 
 - Totaux (civil, célébration, brunch, enfants par date) et tableau de toutes les réponses
+- **Filtres** : recherche, présence, brunch, enfants, +1, allergies. Ils se cumulent ;
+  le tableau, les totaux et l’export CSV suivent la sélection
 - **Télécharger (CSV)** : s’ouvre dans Excel ou Google Sheets (séparateur `;`)
 - **Importer un CSV** : colonnes dans l’ordre ci-dessous (en-têtes libres) ; réimporter
   le même fichier ne crée pas de doublon.
