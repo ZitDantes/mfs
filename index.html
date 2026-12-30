@@ -5,7 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Sandy & Flav — mariage 2027" />
     <title>Sandy &amp; Flav</title>
-    <link rel="stylesheet" href="css/styles.css?v=14" />
+    <!-- Aperçu du lien (WhatsApp, Messenger…). Pas de og:url : il ferait perdre le ?i= du lien partagé. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="Sandy &amp; Flav se marient" />
+    <meta property="og:description" content="Toutes les informations et votre réponse à l’invitation." />
+    <meta property="og:image" content="https://zitdantes.github.io/mfs/assets/photo-couple.jpg" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="768" />
+    <meta property="og:image:alt" content="Portrait de Sandy et Flav" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="css/styles.css?v=15" />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
@@ -123,6 +133,11 @@
                 <a href="civil.html">Voir les détails et répondre</a>
               </p>
               <p data-show-both><a href="civil.html">Voir les détails</a></p>
+              <details class="agenda">
+                <summary>Ajouter à mon agenda</summary>
+                <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Mariage%20civil%20de%20Sandy%20%26%20Flav&amp;dates=20270605T161500/20270605T174500&amp;ctz=Europe/Paris&amp;location=Mairie%2C%208%20Rue%20de%20l%E2%80%99%C3%89glise%2C%2091360%20%C3%89pinay-sur-Orge&amp;details=C%C3%A9r%C3%A9monie%20%C3%A0%20la%20mairie%20%C3%A0%2016h15%2C%20puis%20vin%20d%E2%80%99honneur%20%C3%A0%2017h45%20%C3%A0%20la%20Salle%20des%20Templiers%2C%20Rue%20de%20la%20Croix%20Ronde%2C%20%C3%89pinay-sur-Orge." target="_blank" rel="noopener noreferrer">Google Agenda</a>
+                <a href="assets/agenda/mariage-civil.ics" download>Apple, Outlook, autre</a>
+              </details>
             </div>
           </div>
 
@@ -145,6 +160,11 @@
                 <a href="religieux.html">Voir les détails et répondre</a>
               </p>
               <p data-show-both><a href="religieux.html">Voir les détails</a></p>
+              <details class="agenda">
+                <summary>Ajouter à mon agenda</summary>
+                <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=C%C3%A9l%C3%A9bration%20du%20mariage%20de%20Sandy%20%26%20Flav&amp;dates=20270717/20270719&amp;ctz=Europe/Paris&amp;location=Domaine%20de%20la%20Brosse%20Montmort&amp;details=Samedi%2017%20juillet%20%3A%20c%C3%A9r%C3%A9monie%20religieuse%20%28lieu%20et%20heure%20%C3%A0%20confirmer%29%2C%20cocktail%2C%20d%C3%AEner%20et%20soir%C3%A9e.%20Dimanche%2018%20juillet%20%3A%20brunch." target="_blank" rel="noopener noreferrer">Google Agenda</a>
+                <a href="assets/agenda/celebration.ics" download>Apple, Outlook, autre</a>
+              </details>
             </div>
           </div>
 
@@ -209,6 +229,7 @@
                   autocomplete="tel"
                 />
               </div>
+              <p class="form__hint form__hint--wide">Au moins l’un des deux, pour pouvoir vous joindre.</p>
             </div>
 
             <div class="form__row">
@@ -348,6 +369,28 @@
               />
             </div>
 
+            <div class="form__row" data-plus1-dates hidden>
+              <span id="both-plus1-dates-label">Votre +1 vient…</span>
+              <div
+                class="choice-group choice-group--stack"
+                role="radiogroup"
+                aria-labelledby="both-plus1-dates-label"
+              >
+                <label class="choice">
+                  <input type="radio" name="plus_un_dates" value="oui|oui" />
+                  Aux deux événements
+                </label>
+                <label class="choice">
+                  <input type="radio" name="plus_un_dates" value="oui|non" />
+                  Au mariage civil seulement (5&nbsp;juin)
+                </label>
+                <label class="choice">
+                  <input type="radio" name="plus_un_dates" value="non|oui" />
+                  À la célébration seulement (17&nbsp;juillet)
+                </label>
+              </div>
+            </div>
+
             <div class="form__row" data-if-meals hidden>
               <label for="both-allergies">Allergies / régimes alimentaires</label>
               <input id="both-allergies" name="allergies" type="text" />
@@ -375,6 +418,6 @@
 
     <script src="js/invite.js?v=3"></script>
     <script src="js/firebase-config.js?v=1"></script>
-    <script src="js/rsvp.js?v=11"></script>
+    <script src="js/rsvp.js?v=12"></script>
   </body>
 </html>
