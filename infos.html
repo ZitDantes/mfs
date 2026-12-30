@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Infos pratiques — Sandy & Flav" />
     <title>Infos pratiques — Sandy &amp; Flav</title>
-    <link rel="stylesheet" href="css/styles.css?v=13" />
+    <link rel="stylesheet" href="css/styles.css?v=14" />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
@@ -163,14 +163,148 @@
           </p>
         </section>
 
-        <section class="section" data-show-religieux>
+        <section class="section" id="hebergements" data-show-religieux>
           <p class="section__eyebrow">Dormir sur place</p>
           <h2 class="section__title">Hébergements aux alentours</h2>
           <p class="section__lead">
-            Une sélection d’hôtels, chambres d’hôtes et options près du Domaine
-            de la Brosse Montmort sera publiée ici.
+            Quelques adresses près du Domaine de la Brosse Montmort pour le
+            week-end des 17 et 18&nbsp;juillet. La réservation se fait directement
+            auprès de chaque établissement.
           </p>
-          <p class="tbc">Liste en cours de préparation — plus d’informations à venir.</p>
+
+          <div class="view-toggle" role="group" aria-label="Affichage des hébergements" data-view-toggle hidden>
+            <button type="button" data-view="list" aria-pressed="true">Liste</button>
+            <button type="button" data-view="map" aria-pressed="false">Carte</button>
+          </div>
+
+          <div data-view-map hidden>
+            <p class="map-status" role="status" data-map-status></p>
+            <div class="map" data-map></div>
+            <p class="map-legend">
+              <span class="map-legend__venue">Domaine de la Brosse Montmort</span>
+              <span>Hébergements</span>
+            </p>
+            <div data-lat="47.787817" data-lng="1.402906" data-name="Domaine de la Brosse Montmort" data-venue hidden>
+              <a
+                href="https://maps.app.goo.gl/wiqEha24x5qmCYkq5"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Voir sur Google Maps</a
+              >
+            </div>
+          </div>
+
+          <div data-view-list>
+          <div class="event-block" data-lat="47.7725" data-lng="1.395">
+            <h3>Gîte de la Madeleine</h3>
+            <p>Gîte, 7 chambres</p>
+            <p>
+              Le Bourg de la Madeleine<br />
+              41370 La Madeleine-Villefrouin<br />
+              <a href="tel:+33768867856">07&nbsp;68&nbsp;86&nbsp;78&nbsp;56</a>
+            </p>
+            <p>
+              <a href="https://www.gite-lamadeleine.com/" target="_blank" rel="noopener noreferrer"
+                >Voir le site</a
+              >
+              ·
+              <a
+                href="https://www.google.com/maps/search/?api=1&amp;query=47.7725%2C1.395"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Voir sur Google Maps</a
+              >
+            </p>
+          </div>
+
+          <div class="event-block" data-lat="47.786" data-lng="1.358682">
+            <h3>Gîte Les Mirabelles</h3>
+            <p>Gîte, jusqu’à 8 personnes</p>
+            <p>
+              Lieu-dit Bardy<br />
+              41370 Saint-Léonard-en-Beauce<br />
+              <a href="tel:+33673467731">06&nbsp;73&nbsp;46&nbsp;77&nbsp;31</a>
+            </p>
+            <p>
+              <a href="https://nadaillac.wixsite.com/gite" target="_blank" rel="noopener noreferrer"
+                >Voir le site</a
+              >
+              ·
+              <a
+                href="https://www.google.com/maps/search/?api=1&amp;query=Lieu-dit%20Bardy%2C%2041370%20Saint-L%C3%A9onard-en-Beauce"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Voir sur Google Maps</a
+              >
+            </p>
+          </div>
+
+          <div class="event-block" data-lat="47.746674" data-lng="1.400026">
+            <h3>Gîte Levilliers</h3>
+            <p>Gîte, 7 personnes</p>
+            <p>
+              7a rue Saint-Vincent<br />
+              41500 La Chapelle-Saint-Martin-en-Plaine<br />
+              <a href="tel:+33254873307">02&nbsp;54&nbsp;87&nbsp;33&nbsp;07</a>
+            </p>
+            <p>
+              <a href="https://gite-levilliers.fr" target="_blank" rel="noopener noreferrer"
+                >Voir le site</a
+              >
+              ·
+              <a
+                href="https://www.google.com/maps/search/?api=1&amp;query=7a%20rue%20Saint-Vincent%2C%2041500%20La%20Chapelle-Saint-Martin-en-Plaine"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Voir sur Google Maps</a
+              >
+            </p>
+          </div>
+
+          <div class="event-block" data-lat="47.704685" data-lng="1.321314">
+            <h3>Domaine de Champouteau</h3>
+            <p>3 gîtes et 4 chambres d’hôtes, jusqu’à 36 personnes</p>
+            <p>
+              1 Champouteau<br />
+              41330 Averdon<br />
+              <a href="tel:+33650998038">06&nbsp;50&nbsp;99&nbsp;80&nbsp;38</a>
+            </p>
+            <p>
+              <a href="https://www.domainedechampouteau.com/" target="_blank" rel="noopener noreferrer"
+                >Voir le site</a
+              >
+              ·
+              <a
+                href="https://www.google.com/maps/search/?api=1&amp;query=1%20Champouteau%2C%2041330%20Averdon"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Voir sur Google Maps</a
+              >
+            </p>
+          </div>
+
+          <div class="event-block" data-lat="47.8231033" data-lng="1.2952204">
+            <h3>Hôtel Ô en Couleur</h3>
+            <p>Hôtel-restaurant, 12 chambres</p>
+            <p>
+              9 rue de Beaugency<br />
+              41290 Oucques La Nouvelle<br />
+              <a href="tel:+33254232041">02&nbsp;54&nbsp;23&nbsp;20&nbsp;41</a>
+            </p>
+            <p>
+              <a href="https://www.o-en-couleur-oucques.com/" target="_blank" rel="noopener noreferrer"
+                >Voir le site</a
+              >
+              ·
+              <a
+                href="https://www.google.com/maps/search/?api=1&amp;query=47.8231033%2C1.2952204"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Voir sur Google Maps</a
+              >
+            </p>
+          </div>
+          </div>
         </section>
 
         <section class="section" data-show-civil-only>
@@ -192,5 +326,6 @@
     <script src="js/invite.js?v=3"></script>
     <script src="js/firebase-config.js?v=1"></script>
     <script src="js/rsvp.js?v=10"></script>
+    <script src="js/hebergements.js?v=1"></script>
   </body>
 </html>
