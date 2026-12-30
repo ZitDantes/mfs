@@ -505,6 +505,23 @@ a:hover {
   min-width: 7rem;
 }
 
+/* Infos : date(s) à côté des accès, empilées sur grand écran */
+.event-block--dated .date-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.event-block--dated .date-band .date-card {
+  min-width: 8.5rem;
+}
+
+@media (min-width: 520px) {
+  .event-block--dated .date-band {
+    flex-direction: column;
+  }
+}
+
 .tbc {
   font-style: italic;
   color: var(--ink-soft);
