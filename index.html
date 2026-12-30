@@ -260,29 +260,59 @@
               </div>
             </div>
 
-            <div class="form__row" data-if-coming>
-              <span id="both-enfants-label">Avec ou sans enfants</span>
+            <div class="form__row" data-enfants-date="civil" hidden>
+              <span id="both-enfants-civil-label">Enfants au mariage civil (5&nbsp;juin)</span>
               <div
                 class="choice-group"
                 role="radiogroup"
-                aria-labelledby="both-enfants-label"
+                aria-labelledby="both-enfants-civil-label"
               >
                 <label class="choice">
-                  <input type="radio" name="enfants" value="oui" />
+                  <input type="radio" name="enfants_civil" value="oui" />
                   Avec enfants
                 </label>
                 <label class="choice">
-                  <input type="radio" name="enfants" value="non" />
+                  <input type="radio" name="enfants_civil" value="non" />
                   Sans enfants
                 </label>
               </div>
             </div>
 
-            <div class="form__row children-fields" data-if-coming hidden>
-              <label for="both-nb-enfants">Nombre d’enfants</label>
+            <div class="form__row children-fields" data-enfants-nb="civil" hidden>
+              <label for="both-nb-enfants-civil">Nombre d’enfants au mariage civil</label>
               <input
-                id="both-nb-enfants"
-                name="nb_enfants"
+                id="both-nb-enfants-civil"
+                name="nb_enfants_civil"
+                type="number"
+                min="1"
+                max="20"
+                inputmode="numeric"
+              />
+            </div>
+
+            <div class="form__row" data-enfants-date="religieux" hidden>
+              <span id="both-enfants-religieux-label">Enfants à la célébration (17&nbsp;juillet)</span>
+              <div
+                class="choice-group"
+                role="radiogroup"
+                aria-labelledby="both-enfants-religieux-label"
+              >
+                <label class="choice">
+                  <input type="radio" name="enfants_religieux" value="oui" />
+                  Avec enfants
+                </label>
+                <label class="choice">
+                  <input type="radio" name="enfants_religieux" value="non" />
+                  Sans enfants
+                </label>
+              </div>
+            </div>
+
+            <div class="form__row children-fields" data-enfants-nb="religieux" hidden>
+              <label for="both-nb-enfants-religieux">Nombre d’enfants à la célébration</label>
+              <input
+                id="both-nb-enfants-religieux"
+                name="nb_enfants_religieux"
                 type="number"
                 min="1"
                 max="20"
@@ -345,6 +375,6 @@
 
     <script src="js/invite.js?v=3"></script>
     <script src="js/firebase-config.js?v=1"></script>
-    <script src="js/rsvp.js?v=10"></script>
+    <script src="js/rsvp.js?v=11"></script>
   </body>
 </html>

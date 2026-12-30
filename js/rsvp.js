@@ -50,22 +50,88 @@
     combined: "Les deux événements",
   };
 
+  var CHILDREN_WHERE = {
+    civil: " au mariage civil",
+    religieux: " à la célébration",
+  };
+
   function getInvite() {
     return (window.MFSInvite && window.MFSInvite.get && window.MFSInvite.get()) || null;
   }
 
-  function toggleChildren(form) {
-    var yes = form.querySelector('input[name="enfants"][value="oui"]');
-    var fields = form.querySelector(".children-fields");
-    var nb = form.querySelector('input[name="nb_enfants"]');
-    if (!fields) return;
+  /**
+   * Dates pour lesquelles on demande les enfants. Le formulaire commun a
+   * un groupe de champs par date (suffixes _civil / _religieux) ; les
+   * pages à un seul événement gardent des champs sans suffixe ("").
+   */
+  function childrenDates(evenement, participation) {
+    if (!isComing(participation)) return [];
+    if (evenement !== "combined") return [""];
+    if (participation === "les-deux") return ["civil", "religieux"];
+    return [participation];
+  }
 
-    var show = !!(yes && yes.checked);
-    fields.hidden = !show;
-    if (nb) {
+  function childrenField(name, date) {
+    return date ? name + "_" + date : name;
+  }
+
+  function toggleChildren(form) {
+    var selected = form.querySelector('input[name="participation"]:checked');
+    var dates = childrenDates(
+      form.getAttribute("data-evenement") || "",
+      selected ? selected.value : ""
+    );
+
+    form.querySelectorAll("[data-enfants-date]").forEach(function (el) {
+      el.hidden = dates.indexOf(el.getAttribute("data-enfants-date")) === -1;
+    });
+
+    form.querySelectorAll("[data-enfants-nb]").forEach(function (el) {
+      var date = el.getAttribute("data-enfants-nb");
+      var yes = form.querySelector(
+        'input[name="' + childrenField("enfants", date) + '"][value="oui"]'
+      );
+      var nb = el.querySelector("input");
+      var show = dates.indexOf(date) !== -1 && !!(yes && yes.checked);
+      el.hidden = !show;
       nb.required = show;
       if (!show) nb.value = "";
+    });
+  }
+
+  /**
+   * Regroupe les réponses « enfants » dans les deux champs de la base.
+   * Aux deux événements : nb_enfants = "civil|célébration" (ex. "2|0").
+   * Sinon : un simple nombre. On garde ces champs pour ne pas avoir à
+   * republier les règles Firestore, qui refusent tout champ inconnu.
+   */
+  function collectChildren(data, dates) {
+    var counts = [];
+    var any = false;
+    for (var i = 0; i < dates.length; i++) {
+      var answer = data.get(childrenField("enfants", dates[i]));
+      var where = dates.length > 1 ? CHILDREN_WHERE[dates[i]] : "";
+      if (!answer) {
+        return {
+          error: "Indiquez si vous venez avec ou sans enfants" + where + ".",
+        };
+      }
+      var n = 0;
+      if (answer === "oui") {
+        n = Number(data.get(childrenField("nb_enfants", dates[i])));
+        if (!(n >= 1 && n <= 20) || n % 1 !== 0) {
+          return {
+            error: "Indiquez le nombre d’enfants" + where + " (de 1 à 20).",
+          };
+        }
+        any = true;
+      }
+      counts.push(n);
     }
+    return {
+      enfants: dates.length ? (any ? "oui" : "non") : "",
+      nb_enfants: any ? counts.join("|") : "",
+    };
   }
 
   function togglePlusUn(form) {
@@ -102,11 +168,10 @@
   function collectPayload(form) {
     var invite = getInvite();
     var data = new FormData(form);
-    var enfants = data.get("enfants") || "";
-    var nb = data.get("nb_enfants");
     var participation = String(data.get("participation") || "");
     var evenement = form.getAttribute("data-evenement") || "";
     var coming = isComing(participation);
+    var children = collectChildren(data, childrenDates(evenement, participation));
     var brunch = "";
 
     if (
@@ -132,8 +197,8 @@
       telephone: String(data.get("telephone") || "").trim(),
       participation: participation,
       brunch: brunch,
-      enfants: coming ? String(enfants) : "",
-      nb_enfants: coming && enfants === "oui" ? String(nb || "") : "",
+      enfants: children.enfants || "",
+      nb_enfants: children.nb_enfants || "",
       allergies: String(data.get("allergies") || "").trim(),
       message: String(data.get("message") || "").trim(),
     };
@@ -144,11 +209,11 @@
     if (!payload.participation) return "Indiquez votre participation.";
 
     if (isComing(payload.participation)) {
-      if (!payload.enfants) return "Indiquez si vous venez avec ou sans enfants.";
-      if (payload.enfants === "oui") {
-        var n = Number(payload.nb_enfants);
-        if (!n || n < 1) return "Indiquez le nombre d’enfants.";
-      }
+      var children = collectChildren(
+        new FormData(form),
+        childrenDates(payload.evenement, payload.participation)
+      );
+      if (children.error) return children.error;
       if (!payload.plus_un) return "Indiquez si vous venez avec un +1.";
       if (payload.plus_un === "oui" && !payload.plus_un_nom) {
         return "Indiquez le nom de votre +1.";
@@ -172,18 +237,13 @@
   }
 
   function clearGuestDetails(form) {
-    form.querySelectorAll('input[name="enfants"]').forEach(function (input) {
+    form.querySelectorAll('input[name^="enfants"]').forEach(function (input) {
       input.checked = false;
     });
     form.querySelectorAll('input[name="plus_un"]').forEach(function (input) {
       input.checked = false;
     });
-    var nb = form.querySelector('input[name="nb_enfants"]');
     var plusNom = form.querySelector('input[name="plus_un_nom"]');
-    if (nb) {
-      nb.value = "";
-      nb.required = false;
-    }
     if (plusNom) {
       plusNom.value = "";
       plusNom.required = false;
@@ -224,13 +284,11 @@
       }
     });
 
+    toggleChildren(form);
     if (coming) {
-      toggleChildren(form);
       togglePlusUn(form);
     } else {
-      var childrenFields = form.querySelector(".children-fields");
       var plus1Fields = form.querySelector(".plus1-fields");
-      if (childrenFields) childrenFields.hidden = true;
       if (plus1Fields) plus1Fields.hidden = true;
     }
   }
@@ -270,7 +328,18 @@
       });
     }
 
-    if (payload.enfants) {
+    var perDate = String(payload.nb_enfants || "").split("|");
+    if (perDate.length === 2) {
+      ["civil", "religieux"].forEach(function (date, i) {
+        rows.push({
+          label: "Enfants" + CHILDREN_WHERE[date],
+          value:
+            perDate[i] === "0"
+              ? "Sans enfants"
+              : "Avec enfants (" + perDate[i] + ")",
+        });
+      });
+    } else if (payload.enfants) {
       rows.push({
         label: "Enfants",
         value:
@@ -719,7 +788,7 @@
   function bindForm(form) {
     getOrCreateRecap(form);
 
-    form.querySelectorAll('input[name="enfants"]').forEach(function (input) {
+    form.querySelectorAll('input[name^="enfants"]').forEach(function (input) {
       input.addEventListener("change", function () {
         toggleChildren(form);
       });
